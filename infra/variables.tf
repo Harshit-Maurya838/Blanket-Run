@@ -9,3 +9,9 @@ variable "project" {
   type        = string
   default     = "blanket-run"
 }
+
+variable "lease_minutes" {
+  description = "Bundle claim lease duration in minutes"
+  type        = string
+  default     = "45"
+}

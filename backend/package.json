@@ -5,7 +5,9 @@
   "scripts": {
     "build": "esbuild src/handlers/*.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/*",
     "typecheck": "tsc --noEmit",
-    "spike:remora": "node --experimental-strip-types scripts/remora-spike.ts"
+    "spike:remora": "node --experimental-strip-types scripts/remora-spike.ts",
+    "seed": "node --experimental-strip-types scripts/seed.ts",
+    "test:race": "node --experimental-strip-types scripts/race-test.ts"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.165",
@@ -14,6 +16,8 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@ai-remora/sdk": "^0.1.1"
+    "@ai-remora/sdk": "^0.1.1",
+    "@aws-sdk/client-dynamodb": "^3.1192.0",
+    "@aws-sdk/lib-dynamodb": "^3.1192.0"
   }
 }

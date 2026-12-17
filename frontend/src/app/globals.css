@@ -1,26 +1,120 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas: #f6f6f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #efefe9;
+  --border-hairline: #e2e2da;
+  --border-strong: #c8c8be;
+  --ink-primary: #171714;
+  --ink-secondary: #5c5c54;
+  --ink-muted: #7a7a70;
+  --accent-primary: #d9480f;
+  --accent-primary-hover: #b83b0a;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-canvas);
+  --color-foreground: var(--ink-primary);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+::selection {
+  background-color: #fde8df;
+  color: #171714;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+/* Tactile button press feedback (Emil Kowalski: 160ms ease-out, subtle 0.97 scale) */
+.btn-tactile {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease;
+}
+
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Hero entry animation (runs once on load, non-blocking) */
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-enter-up {
+  animation: enter-up 420ms var(--ease-out) both;
+}
+
+.animate-enter-up-delay {
+  animation: enter-up 460ms var(--ease-out) 60ms both;
+}
+
+/* Interruptible notice/toast entry via @starting-style */
+.notice-enter {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+@starting-style {
+  .notice-enter {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-tactile:active:not(:disabled) {
+    transform: none;
+  }
+
+  .animate-enter-up,
+  .animate-enter-up-delay {
+    animation: fade-only 200ms ease both;
+  }
+
+  .notice-enter {
+    transition: opacity 200ms ease;
+  }
+
+  @starting-style {
+    .notice-enter {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}
+
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }

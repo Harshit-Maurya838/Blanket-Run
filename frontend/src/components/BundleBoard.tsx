@@ -1,0 +1,893 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  claimBundle,
+  confirmPickup,
+  isLiveApi,
+  listBundles,
+  listShelters,
+  releaseBundle,
+  triggerSweep,
+  updateShelterStock,
+} from "@/lib/api";
+import { VOLUNTEERS } from "@/lib/mock-data";
+import type { Bundle, BundleStatus, Shelter } from "@/lib/types";
+
+const STORAGE_KEY = "blanket_run_volunteer_id";
+
+interface Notice {
+  id: number;
+  kind: "success" | "conflict" | "info";
+  title: string;
+  detail: string;
+  code?: string;
+}
+
+function formatRemaining(expiresAt: number | undefined, now: number): string {
+  if (!expiresAt || now === 0) return "—";
+  const diffSec = Math.max(0, Math.floor((expiresAt - now) / 1000));
+  if (diffSec === 0) return "Expiring";
+  const mins = Math.floor(diffSec / 60);
+  const secs = diffSec % 60;
+  return mins > 0
+    ? `${mins}m ${String(secs).padStart(2, "0")}s`
+    : `${secs}s`;
+}
+
+function volunteerName(id?: string): string {
+  if (!id) return "—";
+  return VOLUNTEERS.find((v) => v.id === id)?.name ?? id;
+}
+
+const STATUS_BADGE: Record<
+  BundleStatus,
+  { label: string; dot: string; pill: string }
+> = {
+  AVAILABLE: {
+    label: "Available",
+    dot: "bg-[#1b6b45]",
+    pill: "bg-[#eaf5ef] text-[#145335] border-[#bfe0ce]",
+  },
+  LOCKED: {
+    label: "Locked",
+    dot: "bg-[#b45309]",
+    pill: "bg-[#fef3e2] text-[#8a3c06] border-[#f4d4a6]",
+  },
+  PICKED_UP: {
+    label: "Picked up",
+    dot: "bg-[#1d4ed8]",
+    pill: "bg-[#eaf1fd] text-[#1e40af] border-[#c2d6fa]",
+  },
+  DELIVERED: {
+    label: "Delivered",
+    dot: "bg-[#5c5c54]",
+    pill: "bg-[#efefe9] text-[#45453e] border-[#d6d6cc]",
+  },
+};
+
+function PinIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0 text-[#7a7a70]"
+    >
+      <path
+        d="M8 14.25s4.5-4.05 4.5-7.75a4.5 4.5 0 1 0-9 0c0 3.7 4.5 7.75 4.5 7.75Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="8" cy="6.5" r="1.5" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+function RefreshIcon({ spinning }: { spinning: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className={spinning ? "animate-spin" : ""}
+    >
+      <path
+        d="M13.5 8a5.5 5.5 0 1 1-1.35-3.6M13.5 2.75v2.5H11"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LockIcon() {
+  return (
+    <svg
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <rect
+        x="3.25"
+        y="7.25"
+        width="9.5"
+        height="6.5"
+        rx="1.5"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M5.25 7.25V5a2.75 2.75 0 1 1 5.5 0v2.25"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function BundleBoard() {
+  const [bundles, setBundles] = useState<Bundle[]>([]);
+  const [shelters, setShelters] = useState<Shelter[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [sweeping, setSweeping] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyShelterId, setBusyShelterId] = useState<string | null>(null);
+  const [volunteerId, setVolunteerId] = useState<string>("harshit");
+  const [zoneFilter, setZoneFilter] = useState<string>("All");
+  const [now, setNow] = useState<number>(0);
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const pushNotice = useCallback(
+    (
+      kind: Notice["kind"],
+      title: string,
+      detail: string,
+      code?: string,
+    ) => {
+      setNotice({ id: Date.now(), kind, title, detail, code });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved && VOLUNTEERS.some((v) => v.id === saved)) {
+        setVolunteerId(saved);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const refresh = useCallback(async (manual = false) => {
+    if (manual) setRefreshing(true);
+    const [bundleRes, shelterRes] = await Promise.all([
+      listBundles(),
+      listShelters(),
+    ]);
+    if (bundleRes.ok && bundleRes.data) {
+      setBundles(bundleRes.data.bundles);
+      setNow(bundleRes.data.serverTime ?? Date.now());
+    }
+    if (shelterRes.ok && shelterRes.data) {
+      setShelters(shelterRes.data.shelters);
+    }
+    setLoading(false);
+    setRefreshing(false);
+  }, []);
+
+  useEffect(() => {
+    const initial = setTimeout(() => {
+      void refresh();
+    }, 0);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    const poll = isLiveApi ? setInterval(() => void refresh(), 3000) : null;
+    return () => {
+      clearTimeout(initial);
+      clearInterval(tick);
+      if (poll) clearInterval(poll);
+    };
+  }, [refresh]);
+
+  const handleVolunteerChange = (nextId: string) => {
+    setVolunteerId(nextId);
+    window.localStorage.setItem(STORAGE_KEY, nextId);
+  };
+
+  const handleClaim = async (bundle: Bundle) => {
+    setBusyId(bundle.id);
+    const res = await claimBundle(bundle.id, volunteerId);
+    setBusyId(null);
+
+    if (res.ok && res.data) {
+      setBundles((prev) =>
+        prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
+      );
+      pushNotice(
+        "success",
+        `Bundle #${bundle.id} locked for ${volunteerName(volunteerId)}`,
+        "45-minute pickup lease started. Confirm once collected.",
+        "200 OK",
+      );
+      return;
+    }
+
+    if (res.status === 409) {
+      if (res.data?.bundle) {
+        setBundles((prev) =>
+          prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
+        );
+      } else {
+        void refresh();
+      }
+      pushNotice(
+        "conflict",
+        `Bundle #${bundle.id} already claimed`,
+        "Another volunteer locked this bundle first. Choose another available bundle.",
+        "409 Conflict",
+      );
+      return;
+    }
+
+    pushNotice(
+      "conflict",
+      `Could not claim bundle #${bundle.id}`,
+      res.error ?? "Check your connection and try again.",
+    );
+  };
+
+  const handleConfirm = async (bundle: Bundle) => {
+    setBusyId(bundle.id);
+    const res = await confirmPickup(bundle.id, volunteerId);
+    setBusyId(null);
+
+    if (res.ok && res.data) {
+      setBundles((prev) =>
+        prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
+      );
+      pushNotice(
+        "success",
+        `Pickup confirmed for #${bundle.id}`,
+        `${bundle.items} marked as picked up.`,
+        "200 OK",
+      );
+    } else {
+      void refresh();
+      pushNotice(
+        "conflict",
+        `Could not confirm #${bundle.id}`,
+        res.error ?? "Your 45-minute lease may have expired.",
+        "409 Conflict",
+      );
+    }
+  };
+
+  const handleRelease = async (bundle: Bundle) => {
+    setBusyId(bundle.id);
+    const res = await releaseBundle(bundle.id, volunteerId);
+    setBusyId(null);
+
+    if (res.ok && res.data) {
+      setBundles((prev) =>
+        prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
+      );
+      pushNotice(
+        "info",
+        `Released bundle #${bundle.id}`,
+        "Returned to the pool so another volunteer can claim it.",
+        "200 OK",
+      );
+    } else {
+      void refresh();
+      pushNotice(
+        "conflict",
+        `Could not release #${bundle.id}`,
+        res.error ?? "Refresh the board and try again.",
+      );
+    }
+  };
+
+  const handleSweep = async () => {
+    setSweeping(true);
+    const res = await triggerSweep();
+    setSweeping(false);
+
+    if (res.ok && res.data) {
+      await refresh();
+      const count = res.data.sweptCount;
+      pushNotice(
+        count > 0 ? "success" : "info",
+        count > 0
+          ? `Swept ${count} expired lease${count === 1 ? "" : "s"}`
+          : "No expired leases found",
+        count > 0
+          ? `Bundles ${res.data.sweptIds.join(", ")} returned to Available.`
+          : "All locked bundles are still within their lease window.",
+        "200 OK",
+      );
+    } else {
+      pushNotice(
+        "conflict",
+        "Lease sweep failed",
+        res.error ?? "Unable to run sweep.",
+      );
+    }
+  };
+
+  const handleTriggerShortage = async (shelter: Shelter) => {
+    setBusyShelterId(shelter.id);
+    const targetBlankets = Math.max(2, shelter.threshold.blankets - 10);
+    const res = await updateShelterStock(shelter.id, {
+      blankets: targetBlankets,
+    });
+    setBusyShelterId(null);
+
+    if (res.ok && res.data) {
+      setShelters((prev) =>
+        prev.map((s) => (s.id === shelter.id ? res.data!.shelter : s)),
+      );
+      pushNotice(
+        "conflict",
+        `Shortage triggered at ${shelter.name}`,
+        `Blankets dropped to ${targetBlankets} (threshold ${shelter.threshold.blankets}).`,
+        "Threshold crossed",
+      );
+    }
+  };
+
+  const handleRestock = async (shelter: Shelter) => {
+    setBusyShelterId(shelter.id);
+    const res = await updateShelterStock(shelter.id, {
+      blankets: shelter.threshold.blankets + 8,
+      jackets: shelter.threshold.jackets + 4,
+      kidsWear: shelter.threshold.kidsWear + 3,
+    });
+    setBusyShelterId(null);
+
+    if (res.ok && res.data) {
+      setShelters((prev) =>
+        prev.map((s) => (s.id === shelter.id ? res.data!.shelter : s)),
+      );
+      pushNotice(
+        "success",
+        `Restocked ${shelter.name}`,
+        "All supply counts are back above threshold.",
+        "200 OK",
+      );
+    }
+  };
+
+  const zones = useMemo(() => {
+    const unique = Array.from(new Set(bundles.map((b) => b.zone))).sort();
+    return ["All", ...unique];
+  }, [bundles]);
+
+  const filtered = useMemo(() => {
+    if (zoneFilter === "All") return bundles;
+    return bundles.filter((b) => b.zone === zoneFilter);
+  }, [bundles, zoneFilter]);
+
+  const counts = useMemo(() => {
+    return {
+      total: bundles.length,
+      available: bundles.filter((b) => b.status === "AVAILABLE").length,
+      locked: bundles.filter((b) => b.status === "LOCKED").length,
+      pickedUp: bundles.filter((b) => b.status === "PICKED_UP").length,
+    };
+  }, [bundles]);
+
+  const activeVolunteer = VOLUNTEERS.find((v) => v.id === volunteerId);
+
+  return (
+    <div className="min-h-screen bg-[#f6f6f3] text-[#171714]">
+      {/* Top Bar */}
+      <header className="border-b border-[#e2e2da] bg-white">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#d9480f] text-white transition-colors hover:bg-[#b83b0a]"
+              aria-label="Blanket Run home"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 4.5h10M3 8h10M3 11.5h6"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </Link>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <Link
+                  href="/"
+                  className="text-base font-semibold tracking-[-0.02em] text-[#171714] hover:text-[#d9480f]"
+                >
+                  Blanket Run
+                </Link>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium ${
+                    isLiveApi
+                      ? "border-[#bfe0ce] bg-[#eaf5ef] text-[#145335]"
+                      : "border-[#e2e2da] bg-[#efefe9] text-[#5c5c54]"
+                  }`}
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      isLiveApi ? "bg-[#1b6b45]" : "bg-[#7a7a70]"
+                    }`}
+                  />
+                  {isLiveApi ? "Live API" : "Local mock"}
+                </span>
+              </div>
+              <p className="text-xs text-[#5c5c54]">
+                Delhi winter supply dispatch
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-2 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-2.5 py-1.5">
+              <span className="text-xs text-[#5c5c54]">Volunteer</span>
+              <select
+                aria-label="Active volunteer"
+                value={volunteerId}
+                onChange={(e) => handleVolunteerChange(e.target.value)}
+                className="bg-transparent text-sm font-medium text-[#171714] outline-none"
+              >
+                {VOLUNTEERS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} — {v.vehicle}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleSweep()}
+              disabled={sweeping}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[#e2e2da] bg-white px-3 py-1.5 text-xs font-medium text-[#171714] hover:border-[#c8c8be] hover:bg-[#efefe9] disabled:opacity-50"
+            >
+              {sweeping ? "Sweeping..." : "Run lease sweep"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void refresh(true)}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[#e2e2da] bg-white px-3 py-1.5 text-xs font-medium text-[#171714] hover:border-[#c8c8be] hover:bg-[#efefe9]"
+            >
+              <RefreshIcon spinning={refreshing} />
+              Sync
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {/* Notice Banner / Toast */}
+        {notice && (
+          <div
+            key={notice.id}
+            role="status"
+            className={`notice-enter mb-5 flex flex-col justify-between gap-2 rounded-xl border px-4 py-3 sm:flex-row sm:items-center ${
+              notice.kind === "conflict"
+                ? "border-[#f3b7c2] bg-[#fff1f3] text-[#881337]"
+                : notice.kind === "success"
+                  ? "border-[#bfe0ce] bg-[#eaf5ef] text-[#145335]"
+                  : "border-[#e2e2da] bg-white text-[#171714]"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-semibold">{notice.title}</p>
+              <p className="text-xs opacity-85">{notice.detail}</p>
+            </div>
+            <div className="flex items-center gap-3">
+              {notice.code && (
+                <span className="rounded-md border border-current/20 px-2 py-0.5 font-mono text-xs font-medium">
+                  {notice.code}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setNotice(null)}
+                className="text-xs font-medium underline underline-offset-2 opacity-75 hover:opacity-100"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Toolbar: Counts + Zone Filters */}
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#171714]">
+              Bundle dispatch manifest
+            </h2>
+            <p className="mt-0.5 text-sm text-[#5c5c54]">
+              <span className="tabular-nums font-medium text-[#171714]">
+                {counts.available}
+              </span>{" "}
+              available to claim,{" "}
+              <span className="tabular-nums font-medium text-[#171714]">
+                {counts.locked}
+              </span>{" "}
+              locked,{" "}
+              <span className="tabular-nums font-medium text-[#171714]">
+                {counts.pickedUp}
+              </span>{" "}
+              in transit
+            </p>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="Filter by zone"
+          >
+            {zones.map((zone) => {
+              const active = zoneFilter === zone;
+              return (
+                <button
+                  key={zone}
+                  type="button"
+                  onClick={() => setZoneFilter(zone)}
+                  className={`btn-tactile rounded-full px-3 py-1 text-xs font-medium ${
+                    active
+                      ? "bg-[#171714] text-white"
+                      : "border border-[#e2e2da] bg-white text-[#5c5c54] hover:border-[#c8c8be] hover:text-[#171714]"
+                  }`}
+                >
+                  {zone}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Manifest Table (Desktop) & Rows (Mobile) */}
+        <div className="overflow-hidden rounded-xl border border-[#e2e2da] bg-white">
+          {loading ? (
+            <div className="divide-y divide-[#e2e2da]">
+              {Array.from({ length: 5 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-center justify-between gap-4 px-5 py-4"
+                >
+                  <div className="h-4 w-48 animate-pulse rounded bg-[#efefe9]" />
+                  <div className="h-4 w-28 animate-pulse rounded bg-[#efefe9]" />
+                  <div className="h-8 w-24 animate-pulse rounded-lg bg-[#efefe9]" />
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <p className="text-sm font-medium text-[#171714]">
+                No bundles in {zoneFilter}
+              </p>
+              <p className="mt-1 text-xs text-[#5c5c54]">
+                Switch back to All zones to see remaining supply bundles.
+              </p>
+              <button
+                type="button"
+                onClick={() => setZoneFilter("All")}
+                className="mt-4 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-3 py-1.5 text-xs font-medium text-[#171714] hover:bg-[#efefe9]"
+              >
+                Show all zones
+              </button>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#e2e2da] bg-[#efefe9]/70 text-xs font-medium text-[#5c5c54]">
+                    <th className="px-4 py-2.5">Bundle</th>
+                    <th className="px-4 py-2.5">Supplies</th>
+                    <th className="px-4 py-2.5">Pickup point</th>
+                    <th className="px-4 py-2.5">Zone</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5">Holder / Lease</th>
+                    <th className="px-4 py-2.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e2e2da] text-sm">
+                  {filtered.map((bundle) => {
+                    const isMine = bundle.claimedBy === volunteerId;
+                    const isBusy = busyId === bundle.id;
+                    const badge = STATUS_BADGE[bundle.status];
+
+                    return (
+                      <tr
+                        key={bundle.id}
+                        className="transition-colors duration-150 hover:bg-[#f6f6f3]/70"
+                      >
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-medium text-[#5c5c54]">
+                          #{bundle.id}
+                        </td>
+
+                        <td className="px-4 py-3.5 font-medium text-[#171714]">
+                          {bundle.items}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-[#5c5c54]">
+                          <span className="inline-flex items-center gap-1.5">
+                            <PinIcon />
+                            <span>{bundle.pointName}</span>
+                          </span>
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5c5c54]">
+                          {bundle.zone}
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${badge.pill}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${badge.dot}`}
+                            />
+                            {badge.label}
+                          </span>
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5c5c54]">
+                          {bundle.status === "AVAILABLE" ? (
+                            <span className="text-[#7a7a70]">Unassigned</span>
+                          ) : bundle.status === "LOCKED" ? (
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-medium text-[#171714]">
+                                {isMine
+                                  ? "You"
+                                  : volunteerName(bundle.claimedBy)}
+                              </span>
+                              <span className="tabular-nums text-[#8a3c06]">
+                                ({formatRemaining(bundle.claimExpiresAt, now)})
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="font-medium text-[#171714]">
+                              {isMine
+                                ? "You"
+                                : volunteerName(bundle.claimedBy)}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                          {bundle.status === "AVAILABLE" && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleClaim(bundle)}
+                              className="btn-tactile inline-flex items-center justify-center rounded-lg bg-[#d9480f] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#b83b0a] disabled:opacity-50"
+                            >
+                              {isBusy
+                                ? "Locking..."
+                                : `Claim as ${activeVolunteer?.name ?? volunteerId}`}
+                            </button>
+                          )}
+
+                          {bundle.status === "LOCKED" && isMine && (
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleConfirm(bundle)}
+                                className="btn-tactile rounded-lg bg-[#1b6b45] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#145335] disabled:opacity-50"
+                              >
+                                {isBusy ? "Saving..." : "Confirm pickup"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleRelease(bundle)}
+                                className="btn-tactile rounded-lg border border-[#e2e2da] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5c5c54] hover:border-[#c8c8be] hover:text-[#171714] disabled:opacity-50"
+                              >
+                                Release
+                              </button>
+                            </div>
+                          )}
+
+                          {bundle.status === "LOCKED" && !isMine && (
+                            <span className="inline-flex items-center gap-1 text-xs text-[#7a7a70]">
+                              <LockIcon />
+                              Locked
+                            </span>
+                          )}
+
+                          {bundle.status === "PICKED_UP" && (
+                            <span className="text-xs font-medium text-[#1e40af]">
+                              En route
+                            </span>
+                          )}
+
+                          {bundle.status === "DELIVERED" && (
+                            <span className="text-xs text-[#5c5c54]">
+                              Completed
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Shelter Stock & Shortage Monitor */}
+        <section className="mt-10">
+          <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#171714]">
+                Shelter stock monitor
+              </h2>
+              <p className="mt-0.5 text-sm text-[#5c5c54]">
+                Live inventory vs minimum thresholds across Delhi shelters
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-xl border border-[#e2e2da] bg-white">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-[#e2e2da] bg-[#efefe9]/70 text-xs font-medium text-[#5c5c54]">
+                    <th className="px-4 py-2.5">Shelter</th>
+                    <th className="px-4 py-2.5">Zone</th>
+                    <th className="px-4 py-2.5">Blankets</th>
+                    <th className="px-4 py-2.5">Jackets</th>
+                    <th className="px-4 py-2.5">Kids wear</th>
+                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5 text-right">Demo control</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e2e2da] text-sm">
+                  {shelters.map((shelter) => {
+                    const lowBlankets =
+                      shelter.stock.blankets < shelter.threshold.blankets;
+                    const lowJackets =
+                      shelter.stock.jackets < shelter.threshold.jackets;
+                    const lowKids =
+                      shelter.stock.kidsWear < shelter.threshold.kidsWear;
+                    const hasShortage = lowBlankets || lowJackets || lowKids;
+                    const isBusy = busyShelterId === shelter.id;
+
+                    return (
+                      <tr
+                        key={shelter.id}
+                        className="transition-colors duration-150 hover:bg-[#f6f6f3]/70"
+                      >
+                        <td className="px-4 py-3.5 font-medium text-[#171714]">
+                          {shelter.name}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#5c5c54]">
+                          {shelter.zone}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              lowBlankets
+                                ? "font-semibold text-[#881337]"
+                                : "text-[#171714]"
+                            }
+                          >
+                            {shelter.stock.blankets}
+                          </span>
+                          <span className="text-[#7a7a70]">
+                            {" "}
+                            / {shelter.threshold.blankets}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              lowJackets
+                                ? "font-semibold text-[#881337]"
+                                : "text-[#171714]"
+                            }
+                          >
+                            {shelter.stock.jackets}
+                          </span>
+                          <span className="text-[#7a7a70]">
+                            {" "}
+                            / {shelter.threshold.jackets}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums">
+                          <span
+                            className={
+                              lowKids
+                                ? "font-semibold text-[#881337]"
+                                : "text-[#171714]"
+                            }
+                          >
+                            {shelter.stock.kidsWear}
+                          </span>
+                          <span className="text-[#7a7a70]">
+                            {" "}
+                            / {shelter.threshold.kidsWear}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                              hasShortage
+                                ? "border-[#f3b7c2] bg-[#fff1f3] text-[#881337]"
+                                : "border-[#bfe0ce] bg-[#eaf5ef] text-[#145335]"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                hasShortage ? "bg-[#be123c]" : "bg-[#1b6b45]"
+                              }`}
+                            />
+                            {hasShortage ? "Shortage" : "Stocked"}
+                          </span>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                          {hasShortage ? (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => void handleRestock(shelter)}
+                              className="btn-tactile rounded-lg bg-[#1b6b45] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#145335] disabled:opacity-50"
+                            >
+                              {isBusy ? "Saving..." : "Restock"}
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() =>
+                                void handleTriggerShortage(shelter)
+                              }
+                              className="btn-tactile rounded-lg border border-[#f3b7c2] bg-[#fff1f3] px-3 py-1.5 text-xs font-medium text-[#881337] hover:bg-[#ffe4e8] disabled:opacity-50"
+                            >
+                              {isBusy ? "Updating..." : "Trigger shortage"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
