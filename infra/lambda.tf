@@ -1,7 +1,14 @@
 # One entry per handler in backend/src/handlers/<name>.ts. Add a line here to ship a new endpoint.
 locals {
   functions = {
-    health = { route = "GET /health" }
+    health                 = { route = "GET /health" }
+    "list-bundles"         = { route = "GET /bundles" }
+    "claim-bundle"         = { route = "POST /bundles/{id}/claim" }
+    "confirm-pickup"       = { route = "POST /bundles/{id}/confirm" }
+    "release-bundle"       = { route = "POST /bundles/{id}/release" }
+    "sweep-expired-claims" = { route = "POST /admin/sweep" }
+    "list-shelters"        = { route = "GET /shelters" }
+    "shelter-update"       = { route = "POST /shelters/{id}/stock" }
   }
 }
 
@@ -34,6 +41,25 @@ resource "aws_iam_role_policy_attachment" "fn_logs" {
   policy_arn = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
 }
 
+data "aws_iam_policy_document" "lambda_ddb" {
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:Scan",
+    ]
+    resources = [aws_dynamodb_table.main.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "fn_ddb" {
+  for_each = local.functions
+  name     = "${var.project}-${each.key}-ddb"
+  role     = aws_iam_role.fn[each.key].id
+  policy   = data.aws_iam_policy_document.lambda_ddb.json
+}
+
 resource "aws_cloudwatch_log_group" "fn" {
   for_each          = local.functions
   name              = "/aws/lambda/${var.project}-${each.key}"
@@ -51,6 +77,13 @@ resource "aws_lambda_function" "fn" {
   timeout          = 10
   filename         = data.archive_file.fn[each.key].output_path
   source_code_hash = data.archive_file.fn[each.key].output_base64sha256
+
+  environment {
+    variables = {
+      TABLE_NAME    = aws_dynamodb_table.main.name
+      LEASE_MINUTES = var.lease_minutes
+    }
+  }
 
   depends_on = [aws_cloudwatch_log_group.fn]
 }

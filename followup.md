@@ -1,0 +1,86 @@
+# Teammate Follow-Up (AWS & Terraform)
+
+> Keep this checklist updated as we ship phases. Right now, **Phase 1 code is ready** in `backend/`, `infra/`, and `frontend/`.
+
+---
+
+## Phase 1: Deploy & Verify Atomic Claim
+
+### 1. Pull latest & build the backend bundles
+Terraform zips `backend/dist/<fn>/index.mjs`, so build `backend/` first:
+```bash
+git pull
+cd backend
+npm install
+npm run build
+```
+Expected bundles in `backend/dist/`:
+- `health/index.mjs`
+- `list-bundles/index.mjs`
+- `claim-bundle/index.mjs`
+- `confirm-pickup/index.mjs`
+- `release-bundle/index.mjs`
+
+### 2. Apply Terraform (`infra/`)
+Make sure `infra/backend.hcl` exists (copied from `infra/backend.hcl.example` with your S3 state bucket name).
+```bash
+cd ../infra
+terraform init -backend-config=backend.hcl
+terraform plan
+terraform apply
+```
+This creates:
+- DynamoDB table `BlanketRun` (`PK`, `SK`, `PAY_PER_REQUEST`)
+- 5 Lambda functions (`health`, `list-bundles`, `claim-bundle`, `confirm-pickup`, `release-bundle`) with `TABLE_NAME` + `LEASE_MINUTES` env vars and DynamoDB IAM permissions
+- API Gateway HTTP API routes + `api_url` output
+
+### 3. Seed DynamoDB
+```bash
+cd ../backend
+TABLE_NAME=BlanketRun AWS_REGION=ap-south-1 npm run seed
+```
+Expected output: `Seeded 8 bundles, 4 shelters, 3 volunteers into BlanketRun`
+
+### 4. Run the Phase 1 Race Test
+Replace `<api_url>` with the `api_url` output from `terraform apply`:
+```bash
+API_URL=<api_url> BUNDLE_ID=101 npm run test:race
+```
+Expected output:
+- `Race results on bundle 101: 1x 200, 19x 409`
+- `Race test passed! Winner: race_vol_XX`
+
+*(After the race test locks bundle `101`, re-run `npm run seed` to reset it back to `AVAILABLE`.)*
+
+### 5. Send Back to Me
+- [ ] Paste the `api_url` output from `terraform apply` so I can wire it into `frontend/.env.local` (`NEXT_PUBLIC_API_URL`) and test the live UI.
+- [ ] *(Optional, only if you want me to run `seed` / `terraform` too)* Share an IAM user's Access Key ID + Secret Access Key and the S3 state bucket name.
+
+---
+
+## Phase 2: Deploy Lease Expiry Sweep & Shelter Stock
+
+### 1. Rebuild `backend/` & apply Terraform
+New handlers added: `sweep-expired-claims` (`POST /admin/sweep` + EventBridge `rate(5 minutes)` cron), `list-shelters` (`GET /shelters`), and `shelter-update` (`POST /shelters/{id}/stock`).
+
+```bash
+git pull
+cd backend && npm run build
+cd ../infra && terraform plan && terraform apply
+```
+
+*(For the live demo, you can set `lease_minutes = "2"` in `terraform.tfvars` or `terraform apply -var="lease_minutes=2"` so claims expire in 2 minutes instead of 45.)*
+
+### 2. Verify Phase 2 Endpoints
+```bash
+# List shelters
+curl -s <api_url>/shelters
+
+# Trigger manual lease sweep
+curl -s -X POST <api_url>/admin/sweep
+
+# Trigger a shortage on AIIMS Night Shelter (s1)
+curl -s -X POST <api_url>/shelters/s1/stock \
+  -H "content-type: application/json" \
+  -d '{"blankets": 5}'
+```

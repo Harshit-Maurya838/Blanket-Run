@@ -17,3 +17,6 @@ infra/build/
 
 # Holds the account-specific state bucket name
 infra/backend.hcl
+
+# Agent skills
+.agents/

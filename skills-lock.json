@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "illustration-isometric-v2": {
+      "commit": "d78598e2100ea55bae02f509e84ed9a31c154fd4",
+      "computedHash": "e84d343ff12173a8fe229f84153d26571d30ba782ceaa8c500de89b697c6f9f3",
+      "skillPath": "agent-skills/illustration/illustration-isometric-v2/SKILL.md",
+      "source": "MengTo/Skills",
+      "sourceType": "github"
+    },
+    "impeccable": {
+      "commit": "c4e8ace6101d33025a047676096752e8d470cc74",
+      "computedHash": "b8aa2b17eacffd2d44122e1fe104c456d1998e3a8272a8ad33329980e9b2113a",
+      "skillPath": ".agents/skills/impeccable/SKILL.md",
+      "source": "pbakaus/impeccable",
+      "sourceType": "github"
+    },
+    "improve-animations": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "3a6263db7692f53f1718bc95e68cedbcd11dabf0f74aca07da1031d5ea204a93",
+      "skillPath": "skills/improve-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

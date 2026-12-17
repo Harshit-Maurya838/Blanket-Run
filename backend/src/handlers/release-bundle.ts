@@ -1,0 +1,55 @@
+import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
+import { UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { ddb, TABLE_NAME } from "../lib/db.ts";
+import { isConditionalCheckFailed, json, parseBody } from "../lib/http.ts";
+
+interface ReleaseBody {
+  volunteerId?: string;
+}
+
+export const handler: APIGatewayProxyHandlerV2 = async (event) => {
+  const id = event.pathParameters?.id;
+  const body = parseBody<ReleaseBody>(event.body);
+  const volunteerId = body?.volunteerId?.trim();
+
+  if (!id || !volunteerId) {
+    return json(400, { error: "Missing bundle id or volunteerId" });
+  }
+
+  const now = Date.now();
+
+  try {
+    const updated = await ddb.send(
+      new UpdateCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: `BUNDLE#${id}`, SK: "META" },
+        ConditionExpression:
+          "attribute_exists(PK) AND #status = :locked AND claimedBy = :volunteerId",
+        UpdateExpression:
+          "SET #status = :available, updatedAt = :now REMOVE claimedBy, claimExpiresAt",
+        ExpressionAttributeNames: {
+          "#status": "status",
+        },
+        ExpressionAttributeValues: {
+          ":locked": "LOCKED",
+          ":available": "AVAILABLE",
+          ":volunteerId": volunteerId,
+          ":now": now,
+        },
+        ReturnValues: "ALL_NEW",
+      }),
+    );
+
+    return json(200, {
+      bundle: updated.Attributes,
+      serverTime: now,
+    });
+  } catch (err) {
+    if (!isConditionalCheckFailed(err)) {
+      throw err;
+    }
+    return json(409, {
+      error: "Cannot release bundle: not currently locked by you",
+    });
+  }
+};
