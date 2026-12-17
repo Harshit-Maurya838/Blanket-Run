@@ -1,0 +1,19 @@
+{
+  "name": "blanket-run-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/handlers/*.ts --bundle --platform=node --target=node22 --format=esm --outdir=dist --entry-names=[name]/index --out-extension:.js=.mjs --external:@aws-sdk/*",
+    "typecheck": "tsc --noEmit",
+    "spike:remora": "node --experimental-strip-types scripts/remora-spike.ts"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.165",
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@ai-remora/sdk": "^0.1.1"
+  }
+}

@@ -1,0 +1,19 @@
+node_modules/
+.env*
+!.env.example
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+*.tfplan
+crash.log
+
+# Build output
+backend/dist/
+infra/build/
+
+# Holds the account-specific state bucket name
+infra/backend.hcl

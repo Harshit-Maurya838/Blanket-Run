@@ -130,6 +130,6 @@ sequenceDiagram
 
 <div align="center">
 
-Built with ❤️ to keep people warm this winter · <sub>AWS service icons © Amazon Web Services, from <a href="https://github.com/awslabs/aws-icons-for-plantuml">awslabs/aws-icons-for-plantuml</a></sub>
+Built with ❤️ to keep people warm this winter <br> <sub>AWS service icons © Amazon Web Services, from <a href="https://github.com/awslabs/aws-icons-for-plantuml">awslabs/aws-icons-for-plantuml</a></sub>
 
 </div>

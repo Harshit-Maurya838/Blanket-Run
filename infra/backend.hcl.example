@@ -1,0 +1,3 @@
+# Copy to backend.hcl (gitignored) and set your state bucket.
+bucket = "blanket-run-tfstate-<your-suffix>"
+region = "ap-south-1"
