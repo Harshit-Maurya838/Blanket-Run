@@ -126,3 +126,24 @@ curl -s -X POST <api_url>/ask \
   -H "content-type: application/json" \
   -d '{"volunteerId":"harshit","question":"Where am I needed most?"}'
 ```
+
+---
+
+## Phase 4: Deploy Demo Reset & Amplify Hosting
+
+### 1. Rebuild `backend/` & apply Terraform
+New handler added: `admin-reset` (`POST /admin/reset`), plus optional Amplify Hosting in `infra/amplify.tf`.
+
+```bash
+git pull
+cd backend && npm run build
+cd ../infra && terraform plan && terraform apply
+```
+
+*(Optional — only if deploying the frontend to AWS Amplify via Terraform: add `github_repo = "https://github.com/<owner>/<repo>"` and `github_token = "ghp_..."` to `infra/terraform.tfvars`, then run `terraform apply` and share `amplify_url`.)*
+
+### 2. Verify Reset Endpoint
+```bash
+curl -s -X POST <api_url>/admin/reset
+```
+Expected: `{"ok":true,"bundlesCount":8,"sheltersCount":4,"volunteersCount":3,...}`

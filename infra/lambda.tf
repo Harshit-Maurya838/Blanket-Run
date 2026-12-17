@@ -11,6 +11,7 @@ locals {
     "shelter-update"       = { route = "POST /shelters/{id}/stock" }
     "volunteer-checkin"    = { route = "POST /checkins" }
     "ask-dispatch"         = { route = "POST /ask" }
+    "admin-reset"          = { route = "POST /admin/reset" }
   }
 }
 

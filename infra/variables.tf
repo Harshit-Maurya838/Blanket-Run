@@ -28,3 +28,16 @@ variable "remora_api_key" {
   sensitive   = true
   default     = ""
 }
+
+variable "github_repo" {
+  description = "GitHub repository URL for Amplify Hosting (optional)"
+  type        = string
+  default     = ""
+}
+
+variable "github_token" {
+  description = "GitHub personal access token for Amplify Hosting (optional)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

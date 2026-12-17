@@ -23,6 +23,23 @@ const mockShelters: Shelter[] = createInitialMockShelters();
 const mockCheckins: Record<string, string> = {};
 const MOCK_LEASE_MS = 45 * 60 * 1000;
 
+export async function resetDemo(): Promise<
+  ApiResult<{ ok: boolean; serverTime: number }>
+> {
+  if (isLiveApi) {
+    return requestJson("/admin/reset", { method: "POST" });
+  }
+
+  const freshBundles = createInitialMockBundles();
+  const freshShelters = createInitialMockShelters();
+  mockStore.splice(0, mockStore.length, ...freshBundles);
+  mockShelters.splice(0, mockShelters.length, ...freshShelters);
+  for (const key of Object.keys(mockCheckins)) {
+    delete mockCheckins[key];
+  }
+  return { ok: true, status: 200, data: { ok: true, serverTime: Date.now() } };
+}
+
 async function requestJson<T>(
   path: string,
   init?: RequestInit,

@@ -10,6 +10,7 @@ import {
   listBundles,
   listShelters,
   releaseBundle,
+  resetDemo,
   submitCheckin,
   triggerSweep,
   updateShelterStock,
@@ -154,6 +155,13 @@ export function BundleBoard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sweeping, setSweeping] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [racing, setRacing] = useState(false);
+  const [raceBundleId, setRaceBundleId] = useState<string>("");
+  const [raceResult, setRaceResult] = useState<{
+    bundleId: string;
+    attempts: Array<{ volunteerId: string; status: number; detail: string }>;
+  } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyShelterId, setBusyShelterId] = useState<string | null>(null);
   const [checkinNote, setCheckinNote] = useState("");
@@ -430,6 +438,76 @@ export function BundleBoard() {
     }
   };
 
+  const handleResetDemo = async () => {
+    setResetting(true);
+    const res = await resetDemo();
+    setResetting(false);
+
+    if (res.ok) {
+      setDispatchLog([]);
+      setAskResult(null);
+      setRaceResult(null);
+      await refresh();
+      pushNotice(
+        "info",
+        "Demo data reset",
+        "All 8 bundles and 4 shelters restored to their starting state.",
+        "200 OK",
+      );
+    } else {
+      pushNotice(
+        "conflict",
+        "Reset failed",
+        res.error ?? "Unable to reset demo data.",
+      );
+    }
+  };
+
+  const handleSimulateRace = async () => {
+    const available = bundles.filter((b) => b.status === "AVAILABLE");
+    const targetId =
+      raceBundleId && available.some((b) => b.id === raceBundleId)
+        ? raceBundleId
+        : available[0]?.id;
+
+    if (!targetId) {
+      pushNotice(
+        "conflict",
+        "No available bundle to race",
+        "Click Reset demo to restore available bundles first.",
+      );
+      return;
+    }
+
+    setRacing(true);
+    const [r1, r2] = await Promise.all([
+      claimBundle(targetId, "harshit"),
+      claimBundle(targetId, "prasanna"),
+    ]);
+    setRacing(false);
+
+    setRaceResult({
+      bundleId: targetId,
+      attempts: [
+        {
+          volunteerId: "harshit",
+          status: r1.status,
+          detail: r1.ok
+            ? "Won lock (45m lease)"
+            : (r1.error ?? "Rejected by DynamoDB condition"),
+        },
+        {
+          volunteerId: "prasanna",
+          status: r2.status,
+          detail: r2.ok
+            ? "Won lock (45m lease)"
+            : (r2.error ?? "Rejected by DynamoDB condition"),
+        },
+      ],
+    });
+    await refresh();
+  };
+
   const handleRestock = async (shelter: Shelter) => {
     setBusyShelterId(shelter.id);
     const res = await updateShelterStock(shelter.id, {
@@ -562,6 +640,15 @@ export function BundleBoard() {
               <RefreshIcon spinning={refreshing} />
               Sync
             </button>
+
+            <button
+              type="button"
+              onClick={() => void handleResetDemo()}
+              disabled={resetting}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[#e2e2da] bg-white px-3 py-1.5 text-xs font-medium text-[#5c5c54] hover:border-[#c8c8be] hover:text-[#171714] disabled:opacity-50"
+            >
+              {resetting ? "Resetting..." : "Reset demo"}
+            </button>
           </div>
         </div>
       </header>
@@ -647,6 +734,91 @@ export function BundleBoard() {
             })}
           </div>
         </div>
+
+        {/* Simulate 2-Tab Race Panel */}
+        <section className="mb-6 rounded-xl border border-[#e2e2da] bg-white p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-[#171714]">
+                Simulate 2-tab claim race
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5c5c54]">
+                Fires two parallel{" "}
+                <code className="rounded bg-[#efefe9] px-1 py-0.5 font-mono text-[11px]">
+                  POST /claim
+                </code>{" "}
+                requests (Harshit vs Prasanna) at the same millisecond.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Bundle for race simulation"
+                value={
+                  raceBundleId ||
+                  bundles.find((b) => b.status === "AVAILABLE")?.id ||
+                  ""
+                }
+                onChange={(e) => setRaceBundleId(e.target.value)}
+                className="rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-2.5 py-1.5 font-mono text-xs text-[#171714]"
+              >
+                {bundles
+                  .filter((b) => b.status === "AVAILABLE")
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      #{b.id} ({b.items})
+                    </option>
+                  ))}
+              </select>
+
+              <button
+                type="button"
+                disabled={
+                  racing || !bundles.some((b) => b.status === "AVAILABLE")
+                }
+                onClick={() => void handleSimulateRace()}
+                className="btn-tactile rounded-lg bg-[#d9480f] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#b83b0a] disabled:opacity-50"
+              >
+                {racing ? "Racing..." : "Fire 2 parallel claims"}
+              </button>
+            </div>
+          </div>
+
+          {raceResult && (
+            <div className="mt-4 grid gap-3 border-t border-[#e2e2da] pt-4 sm:grid-cols-2">
+              {raceResult.attempts.map((a) => {
+                const won = a.status === 200;
+                return (
+                  <div
+                    key={a.volunteerId}
+                    className={`rounded-lg border p-3 ${
+                      won
+                        ? "border-[#bfe0ce] bg-[#eaf5ef]"
+                        : "border-[#f3b7c2] bg-[#fff1f3]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#171714]">
+                        Tab {a.volunteerId === "harshit" ? "1" : "2"}:{" "}
+                        {volunteerName(a.volunteerId)} on #{raceResult.bundleId}
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          won
+                            ? "bg-[#1b6b45] text-white"
+                            : "bg-[#be123c] text-white"
+                        }`}
+                      >
+                        {a.status} {won ? "OK" : "Conflict"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#5c5c54]">{a.detail}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* Manifest Table (Desktop) & Rows (Mobile) */}
         <div className="overflow-hidden rounded-xl border border-[#e2e2da] bg-white">
