@@ -147,3 +147,12 @@ cd ../infra && terraform plan && terraform apply
 curl -s -X POST <api_url>/admin/reset
 ```
 Expected: `{"ok":true,"bundlesCount":8,"sheltersCount":4,"volunteersCount":3,...}`
+
+---
+
+## Phase 5: Final Submission (Dec 20)
+
+- [ ] **Freeze prod** before recording the demo video (don't run `terraform apply` after recording).
+- [ ] **Record the 3-minute demo video** following [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md) (use `lease_minutes = "2"` if showing live expiry).
+- [ ] **Update `README.md`** with the live URL (if Amplify is deployed) and a screenshot/GIF of `/dispatch`.
+- [ ] **After judging ends:** run `terraform destroy` in `infra/` so there are zero ongoing AWS charges.

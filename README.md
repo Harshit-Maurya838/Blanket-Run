@@ -124,7 +124,42 @@ sequenceDiagram
 
 ## 🚀 Getting started
 
-> 🚧 Setup instructions will be added as the code lands.
+### 1. Build backend Lambdas
+```bash
+cd backend
+npm install
+npm run build
+```
+
+### 2. Deploy AWS infrastructure (Terraform)
+```bash
+cd ../infra
+cp backend.hcl.example backend.hcl   # set your S3 state bucket
+# Optional: create terraform.tfvars with alert_emails, remora_api_key, lease_minutes = "2"
+terraform init -backend-config=backend.hcl
+terraform apply
+```
+Note the printed `api_url` output, then seed DynamoDB:
+```bash
+cd ../backend
+TABLE_NAME=BlanketRun AWS_REGION=ap-south-1 npm run seed
+```
+
+### 3. Run the frontend
+```bash
+cd ../frontend
+npm install
+cp .env.example .env.local           # set NEXT_PUBLIC_API_URL=<api_url> (or leave empty for local mock mode)
+npm run dev
+```
+Open `http://localhost:3000` (landing page + interactive isometric lock cutaway) and `http://localhost:3000/dispatch` (live dispatch manifest, 2-tab race simulator, shelter stock monitor, and Remora dispatch).
+
+### 4. Verify the atomic claim race
+```bash
+cd backend
+API_URL=<api_url> BUNDLE_ID=101 npm run test:race
+# Expected: 1x 200 OK, 19x 409 Conflict
+```
 
 ---
 
