@@ -1,10 +1,14 @@
 import {
   createInitialMockBundles,
   createInitialMockShelters,
+  VOLUNTEERS,
 } from "./mock-data";
 import type {
   ApiResult,
+  AskDispatchResponse,
   Bundle,
+  CheckinEntry,
+  DispatchAlert,
   Shelter,
   ShortageItem,
   StockCounts,
@@ -16,6 +20,7 @@ export const isLiveApi = Boolean(API_URL);
 
 const mockStore: Bundle[] = createInitialMockBundles();
 const mockShelters: Shelter[] = createInitialMockShelters();
+const mockCheckins: Record<string, string> = {};
 const MOCK_LEASE_MS = 45 * 60 * 1000;
 
 async function requestJson<T>(
@@ -238,6 +243,7 @@ export async function updateShelterStock(
     shelter: Shelter;
     shortages: ShortageItem[];
     crossedBelowThreshold: boolean;
+    dispatchAlert?: DispatchAlert | null;
     serverTime: number;
   }>
 > {
@@ -269,9 +275,106 @@ export async function updateShelterStock(
     shortages.length > prevShortages.length ||
     (shortages.length > 0 && prevShortages.length === 0);
 
+  let dispatchAlert: DispatchAlert | null = null;
+  if (crossedBelowThreshold) {
+    const match =
+      VOLUNTEERS.find((v) => v.zone === updated.zone) ?? VOLUNTEERS[0];
+    const checkinNote = mockCheckins[match.id];
+    dispatchAlert = {
+      volunteerId: match.id,
+      volunteerName: match.name,
+      vehicle: match.vehicle,
+      reason: checkinNote
+        ? `Check-in: "${checkinNote}"`
+        : `Zone/vehicle match (${match.zone}, ${match.vehicle})`,
+      remoraUsed: false,
+      snsPublished: false,
+    };
+  }
+
   return {
     ok: true,
     status: 200,
-    data: { shelter: updated, shortages, crossedBelowThreshold, serverTime: now },
+    data: {
+      shelter: updated,
+      shortages,
+      crossedBelowThreshold,
+      dispatchAlert,
+      serverTime: now,
+    },
+  };
+}
+
+export async function submitCheckin(
+  volunteerId: string,
+  note: string,
+): Promise<ApiResult<CheckinEntry & { ok: boolean }>> {
+  if (isLiveApi) {
+    return requestJson("/checkins", {
+      method: "POST",
+      body: JSON.stringify({ volunteerId, note }),
+    });
+  }
+
+  const now = Date.now();
+  mockCheckins[volunteerId] = note;
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      ok: true,
+      volunteerId,
+      note,
+      remoraIngested: false,
+      serverTime: now,
+    },
+  };
+}
+
+export async function askDispatch(
+  volunteerId: string,
+  question: string,
+): Promise<ApiResult<AskDispatchResponse>> {
+  if (isLiveApi) {
+    return requestJson("/ask", {
+      method: "POST",
+      body: JSON.stringify({ volunteerId, question }),
+    });
+  }
+
+  const now = Date.now();
+  const vol = VOLUNTEERS.find((v) => v.id === volunteerId);
+  const ranked = [...mockShelters]
+    .map((s) => {
+      const deficit =
+        Math.max(0, s.threshold.blankets - s.stock.blankets) +
+        Math.max(0, s.threshold.jackets - s.stock.jackets) +
+        Math.max(0, s.threshold.kidsWear - s.stock.kidsWear);
+      const zoneBonus = vol?.zone === s.zone ? 25 : 0;
+      return { shelter: s, deficit, score: deficit * 10 + zoneBonus };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const top = ranked[0];
+  const openBundle = mockStore.find(
+    (b) => b.status === "AVAILABLE" && b.zone === top.shelter.zone,
+  );
+  const bundleHint = openBundle
+    ? `Pickup available: Bundle #${openBundle.id} (${openBundle.items} at ${openBundle.pointName}).`
+    : `No open bundles in ${top.shelter.zone} right now.`;
+
+  return {
+    ok: true,
+    status: 200,
+    data: {
+      recommendation:
+        top.deficit > 0
+          ? `Head to ${top.shelter.name} (${top.shelter.zone}) — total deficit of ${top.deficit} items. ${bundleHint}`
+          : `All shelters are above threshold. Best standby: ${top.shelter.name} (${top.shelter.zone}). ${bundleHint}`,
+      shelter: top.shelter,
+      deficit: top.deficit,
+      remoraContext: mockCheckins[volunteerId] ?? null,
+      serverTime: now,
+    },
   };
 }

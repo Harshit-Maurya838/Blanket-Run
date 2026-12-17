@@ -15,3 +15,16 @@ variable "lease_minutes" {
   type        = string
   default     = "45"
 }
+
+variable "alert_emails" {
+  description = "Email addresses subscribed to SNS shortage alerts"
+  type        = list(string)
+  default     = []
+}
+
+variable "remora_api_key" {
+  description = "Remora SDK API key (optional; falls back to DynamoDB matching when empty)"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
