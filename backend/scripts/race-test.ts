@@ -1,5 +1,5 @@
 // Phase 1 race test: fires 20 parallel claims at one bundle and asserts 1x 200 and 19x 409.
-// Run: API_URL=https://xxxx.execute-api.ap-south-1.amazonaws.com BUNDLE_ID=101 npm run test:race
+// Run: API_URL=https://xxxx.execute-api.ap-southeast-2.amazonaws.com BUNDLE_ID=101 npm run test:race
 const apiUrl = (process.env.API_URL ?? process.argv[2] ?? "").replace(/\/+$/, "");
 const bundleId = process.env.BUNDLE_ID ?? process.argv[3] ?? "101";
 

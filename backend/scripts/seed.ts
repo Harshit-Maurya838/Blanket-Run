@@ -1,5 +1,5 @@
 // Phase 1 seed script: populates 8 bundles, 4 shelters, and 3 volunteers in DynamoDB.
-// Run: TABLE_NAME=BlanketRun AWS_REGION=ap-south-1 npm run seed
+// Run: TABLE_NAME=BlanketRun AWS_REGION=ap-southeast-2 npm run seed
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, TABLE_NAME } from "../src/lib/db.ts";
 import type { BundleRecord, ShelterRecord, VolunteerRecord } from "../src/lib/types.ts";

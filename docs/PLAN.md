@@ -51,13 +51,13 @@ Add a GSI `status-index` (on `status`) only if the sweep scan is slow. With demo
 ## Phase 0: Setup (Dec 17, evening) · both
 
 - [ ] **Console, one time only:** turn on root MFA, create an IAM user or SSO login with access keys, and set a **billing budget alert** ($5).
-- [ ] Install Terraform ≥ 1.10 and AWS CLI v2, then run `aws configure` with region `ap-south-1`.
-- [ ] State bucket, created once by hand: `aws s3 mb s3://blanket-run-tfstate-<suffix>` with versioning on.
-- [ ] Repo layout: `infra/` (Terraform), `backend/` (Lambda TypeScript + esbuild), `frontend/` (Next.js).
-- [ ] Add a `.gitignore` covering `.terraform/`, `*.tfstate*`, `*.tfvars` (secrets such as the Remora key), `backend/dist/`.
+- [x] Install Terraform ≥ 1.10 and AWS CLI v2, then run `aws configure` with region `ap-southeast-2`. _(Our free-plan AWS project only allows Sydney; every other region is denied by an org SCP.)_
+- [x] State bucket, created once by hand: `aws s3 mb s3://blanket-run-tfstate-<suffix>` with versioning on.
+- [x] Repo layout: `infra/` (Terraform), `backend/` (Lambda TypeScript + esbuild), `frontend/` (Next.js).
+- [x] Add a `.gitignore` covering `.terraform/`, `*.tfstate*`, `*.tfvars` (secrets such as the Remora key), `backend/dist/`.
 - [ ] **Spike Remora:** get an API key, then `REMORA_API_KEY=... npm run spike:remora` in `backend/`. If it's blocked, fall back to storing check-ins in DynamoDB plus simple matching on zone and vehicle.
   - ⚠️ Remora memory is **per `userId`** (no cross-user search). Plan: `userId = vol_<id>` per volunteer. Dispatch filters candidates by zone in DynamoDB first, then calls `context()` for each candidate (3–5 calls, run in parallel) and ranks them.
-- [ ] Agree on the API shapes above so P2 can build against mock JSON.
+- [x] Agree on the API shapes above so P2 can build against mock JSON.
 
 **Done when:** `terraform apply` ships a hello Lambda behind the API, `npm run dev` shows a Next.js page, and Remora answers once.
 
@@ -65,10 +65,10 @@ Add a GSI `status-index` (on `status`) only if the sweep scan is slow. With demo
 
 This is the core of the demo. Ship it first.
 
-- [ ] Terraform: `aws_dynamodb_table`, `aws_apigatewayv2_api` (HTTP API + CORS), one `aws_lambda_function` + IAM role per handler (least-privilege DynamoDB access), routes for `ListBundles`, `ClaimBundle`, `ConfirmPickup`, `ReleaseBundle`.
-- [ ] `ClaimBundle`: `UpdateItem` with `ConditionExpression: attribute_not_exists(claimedBy) AND #status = :available`, which sets `status=LOCKED`, `claimedBy`, `claimExpiresAt = now + 45m`. Map `ConditionalCheckFailedException` to **409**.
-- [ ] Seed script: about 8 bundles, 4 shelters, 3 volunteers (Delhi zones).
-- [ ] **Race test:** a script fires 20 parallel claims at one bundle and asserts exactly 1 × 200 and 19 × 409.
+- [x] Terraform: `aws_dynamodb_table`, `aws_apigatewayv2_api` (HTTP API + CORS), one `aws_lambda_function` + IAM role per handler (least-privilege DynamoDB access), routes for `ListBundles`, `ClaimBundle`, `ConfirmPickup`, `ReleaseBundle`.
+- [x] `ClaimBundle`: `UpdateItem` with `ConditionExpression: attribute_not_exists(claimedBy) AND #status = :available`, which sets `status=LOCKED`, `claimedBy`, `claimExpiresAt = now + 45m`. Map `ConditionalCheckFailedException` to **409**.
+- [x] Seed script: about 8 bundles, 4 shelters, 3 volunteers (Delhi zones).
+- [ ] **Race test:** _(logic verified: never more than 1 winner; 20 parallel requests hit the new-account Lambda concurrency limit of 10 → 503s. Quota raise to 1000 requested, rerun after.)_ a script fires 20 parallel claims at one bundle and asserts exactly 1 × 200 and 19 × 409.
 
 **P2 in parallel:** Bundle Claim Board against mock data: cards, status chips, `LOCKED · 44m left` countdown, 409 toast.
 
@@ -76,9 +76,9 @@ This is the core of the demo. Ship it first.
 
 ## Phase 2: Lease expiry & shelter stock (Dec 18, afternoon) · P1
 
-- [ ] `SweepExpiredClaims` on an EventBridge `rate(5 minutes)` schedule (`aws_cloudwatch_event_rule` + target + `aws_lambda_permission`). Reset to `AVAILABLE` only where `status = LOCKED AND claimExpiresAt < now` (conditional, so it never undoes a fresh confirm).
-- [ ] Demo shortcut: an env var `LEASE_MINUTES` (set to 2 for the demo) and a manual `POST /admin/sweep` to trigger the sweep live.
-- [ ] `ListShelters` and `ShelterUpdate` (writes stock and detects a threshold crossing).
+- [x] `SweepExpiredClaims` on an EventBridge `rate(5 minutes)` schedule (`aws_cloudwatch_event_rule` + target + `aws_lambda_permission`). Reset to `AVAILABLE` only where `status = LOCKED AND claimExpiresAt < now` (conditional, so it never undoes a fresh confirm).
+- [x] Demo shortcut: an env var `LEASE_MINUTES` (set to 2 for the demo) and a manual `POST /admin/sweep` to trigger the sweep live.
+- [x] `ListShelters` and `ShelterUpdate` (writes stock and detects a threshold crossing).
 
 **P2:** connect the board to the real API (3 s polling). Add the Shelter Stock table and a **Trigger Mid-Route Shortage** button.
 
@@ -86,7 +86,7 @@ This is the core of the demo. Ship it first.
 
 ## Phase 3: Shortage alerts + Remora dispatch (Dec 19, morning) · P1
 
-- [ ] SNS topic + email subscriptions in Terraform (each address must click the confirmation link). Subscribe team phones and emails (verify SMS sandbox limits in `ap-south-1`; email is the safe fallback).
+- [ ] SNS topic + email subscriptions in Terraform (each address must click the confirmation link). Subscribe team phones and emails (verify SMS sandbox limits in `ap-southeast-2`; email is the safe fallback).
 - [ ] `VolunteerCheckin`: `remora.ingest()` of free text such as *"Got a car today, covering South Delhi after 7 PM"*.
 - [ ] Shortage flow in `ShelterUpdate`: on a threshold crossing, call `remora.context("volunteers near <zone> with car")`, combine with DynamoDB volunteers and open bundles, pick the best match, and publish a personalized SNS message.
 - [ ] `AskDispatch`: rank shelters by shortfall and the volunteer's Remora context, then return the top suggestion.

@@ -37,7 +37,7 @@ This creates:
 ### 3. Seed DynamoDB
 ```bash
 cd ../backend
-TABLE_NAME=BlanketRun AWS_REGION=ap-south-1 npm run seed
+TABLE_NAME=BlanketRun AWS_REGION=ap-southeast-2 npm run seed
 ```
 Expected output: `Seeded 8 bundles, 4 shelters, 3 volunteers into BlanketRun`
 
