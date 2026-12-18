@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
+import { MapBoundary } from "@/components/board/MapBoundary";
 import {
   Lock,
   MapPin,
@@ -33,6 +35,11 @@ import type {
   DispatchAlert,
   Shelter,
 } from "@/lib/types";
+
+const DispatchMap = dynamic(() => import("@/components/DispatchMap"), {
+  ssr: false,
+});
+const MAP_API_URL = process.env.NEXT_PUBLIC_API_URL || undefined;
 
 const STORAGE_KEY = "blanket_run_volunteer_id";
 
@@ -119,6 +126,18 @@ export function BundleBoard() {
   const [zoneFilter, setZoneFilter] = useState<string>("All");
   const [now, setNow] = useState<number>(0);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  const handleMapError = useCallback((message: string) => {
+    setMapError(message);
+  }, []);
+
+  const focusBundleId = useMemo(
+    () =>
+      bundles.find((b) => b.status === "PICKED_UP")?.id ??
+      bundles.find((b) => b.status === "LOCKED")?.id,
+    [bundles],
+  );
 
   const pushNotice = useCallback(
     (
@@ -615,6 +634,25 @@ export function BundleBoard() {
             </div>
           </div>
         )}
+
+        {/* Live Delhi Map */}
+        <section aria-label="Live Delhi supply map" className="mb-8">
+          <MapBoundary onError={handleMapError}>
+            <DispatchMap
+              bundles={bundles}
+              shelters={shelters}
+              focusBundleId={focusBundleId}
+              apiUrl={MAP_API_URL}
+              onError={handleMapError}
+            />
+          </MapBoundary>
+          {mapError && (
+            <p className="mt-2 text-xs text-[#64748B]" role="status">
+              Map unavailable ({mapError}). The dispatch board below works
+              without it.
+            </p>
+          )}
+        </section>
 
         {/* 1. Simulate 2-Tab Claim Race */}
         <section
