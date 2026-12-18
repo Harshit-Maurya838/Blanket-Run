@@ -1,62 +1,156 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #f6f6f3;
+  --bg-canvas: #f4f7fb;
+  --bg-band: rgba(234, 240, 247, 0.7);
   --bg-surface: #ffffff;
-  --bg-subtle: #efefe9;
-  --border-hairline: #e2e2da;
-  --border-strong: #c8c8be;
-  --ink-primary: #171714;
-  --ink-secondary: #5c5c54;
-  --ink-muted: #7a7a70;
-  --accent-primary: #d9480f;
-  --accent-primary-hover: #b83b0a;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --bg-recessed: #f8fafc;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-hairline: rgba(15, 23, 42, 0.09);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --cobalt: #2563eb;
+  --cobalt-hover: #1d4ed8;
+  --cobalt-soft: #eff6ff;
+  --sky: #0284c7;
+  --teal: #0d9488;
+  --rose: #e11d48;
+  --rose-text: #be123c;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @theme inline {
   --color-background: var(--bg-canvas);
   --color-foreground: var(--ink-primary);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
 }
 
 ::selection {
-  background-color: #fde8df;
-  color: #171714;
+  background-color: #dbeafe;
+  color: #0f172a;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono), monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 *:focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid var(--cobalt);
   outline-offset: 2px;
 }
 
-/* Tactile button press feedback (Emil Kowalski: 160ms ease-out, subtle 0.97 scale) */
+/* Subtle 64px drafting grid for Hero */
+.hero-drafting-grid {
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.04) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Primary Cobalt Button */
+.btn-cobalt {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.55);
+  transition:
+    transform 200ms var(--ease-settle),
+    box-shadow 200ms var(--ease-settle),
+    background-color 180ms ease;
+}
+
+.btn-cobalt:hover:not(:disabled) {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  transform: translateY(-1.5px);
+  box-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.65);
+}
+
+.btn-cobalt:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Secondary Frost Button */
+.btn-frost {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--border-hairline);
+  transition:
+    transform 200ms var(--ease-settle),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.btn-frost:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background-color: #f8fafc;
+  transform: translateY(-1px);
+}
+
+.btn-frost:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Tactile utility button (legacy /dispatch support) */
 .btn-tactile {
   transition:
-    transform 160ms var(--ease-out),
+    transform 180ms var(--ease-settle),
     background-color 150ms ease,
     border-color 150ms ease,
     color 150ms ease;
 }
 
 .btn-tactile:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.985);
 }
 
-/* Hero entry animation (runs once on load, non-blocking) */
-@keyframes enter-up {
+/* Nav link animated underline */
+.nav-link-line {
+  position: relative;
+}
+
+.nav-link-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 1.5px;
+  background-color: var(--cobalt);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms var(--ease-settle);
+}
+
+.nav-link-line:hover::after {
+  transform: scaleX(1);
+}
+
+/* Arrival rise for scenario replay cards */
+@keyframes arrival-rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -64,21 +158,31 @@ body {
   }
 }
 
-.animate-enter-up {
-  animation: enter-up 420ms var(--ease-out) both;
+.arrival-rise {
+  animation: arrival-rise 320ms var(--ease-settle) both;
 }
 
-.animate-enter-up-delay {
-  animation: enter-up 460ms var(--ease-out) 60ms both;
+@keyframes race-bar-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
-/* Interruptible notice/toast entry via @starting-style */
+.race-bar {
+  transform-origin: left center;
+  animation: race-bar-sweep 340ms var(--ease-settle) both;
+}
+
+/* Interruptible notice entry */
 .notice-enter {
   opacity: 1;
   transform: translateY(0) scale(1);
   transition:
-    opacity 220ms var(--ease-out),
-    transform 220ms var(--ease-out);
+    opacity 220ms var(--ease-settle),
+    transform 220ms var(--ease-settle);
 }
 
 @starting-style {
@@ -89,230 +193,21 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .btn-cobalt:hover:not(:disabled),
+  .btn-cobalt:active:not(:disabled),
+  .btn-frost:hover:not(:disabled),
+  .btn-frost:active:not(:disabled),
   .btn-tactile:active:not(:disabled) {
     transform: none;
   }
-
-  .animate-enter-up,
-  .animate-enter-up-delay {
-    animation: fade-only 200ms ease both;
+  .nav-link-line::after {
+    transition: none;
   }
-
-  .notice-enter {
-    transition: opacity 200ms ease;
-  }
-
-  @starting-style {
-    .notice-enter {
-      opacity: 0;
-      transform: none;
-    }
-  }
-}
-
-@keyframes fade-only {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/* Homepage world: kohra, sodium lamps in Delhi winter fog */
-.kohra {
-  --sky: #1b2330;
-  --fog-1: #222c38;
-  --fog-2: #2a3440;
-  --fog-3: #3c4754;
-  --fog-4: #5b6570;
-  --sodium: #f39a2b;
-  --mist: #e9ecee;
-  --mist-2: #b4bcc4;
-  --mist-3: #8e98a3; /* faded text: unlit, still >=4.5:1 on sky and far fog */
-  background-color: var(--sky);
-  color: var(--mist);
-  color-scheme: dark;
-}
-
-html:has(.kohra) {
-  background-color: #1b2330;
-  scrollbar-color: #5b6570 #1b2330;
-}
-
-.kohra ::selection {
-  background-color: var(--sodium);
-  color: var(--sky);
-}
-
-.kohra *:focus-visible {
-  outline: 2px solid var(--sodium);
-  outline-offset: 3px;
-}
-
-.kohra-display {
-  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
-  font-variation-settings: "wdth" 80;
-}
-
-.kohra-link {
-  color: var(--mist-2);
-  text-underline-offset: 4px;
-  transition: color 150ms ease;
-}
-.kohra-link:hover {
-  color: var(--mist);
-  text-decoration: underline;
-}
-
-.kohra-button,
-.kohra-button-dark {
-  display: inline-flex;
-  justify-content: center;
-  transition:
-    transform 160ms var(--ease-out),
-    background-color 150ms ease,
-    opacity 150ms ease;
-}
-.kohra-button {
-  background-color: var(--sodium);
-  color: var(--sky);
-}
-.kohra-button:hover:not(:disabled) {
-  background-color: #ffad48;
-}
-.kohra-button-dark {
-  background-color: var(--sky);
-  color: var(--mist);
-}
-.kohra-button-dark:hover {
-  background-color: #10161f;
-}
-.kohra .kohra-button-dark:focus-visible {
-  outline-color: var(--sky);
-}
-.kohra-button:active:not(:disabled),
-.kohra-button-dark:active {
-  transform: scale(0.97);
-}
-.kohra-button:disabled {
-  background-color: var(--fog-3);
-  color: var(--mist-2);
-  cursor: progress;
-}
-
-/* Lamp states: unlit fog tint, lit sodium. Ignite fast, dim slowly. */
-.kohra-lamp-cone,
-.kohra-lamp-pool,
-.kohra-lamp-head {
-  transition:
-    fill 1400ms var(--ease-out),
-    opacity 1400ms var(--ease-out);
-}
-.kohra-lamp-cone {
-  fill: var(--sodium);
-  opacity: 0;
-}
-.kohra-lamp-cone[data-lit="true"] {
-  opacity: 1;
-  transition-duration: 260ms;
-}
-.kohra-lamp-pool,
-.kohra-lamp-head {
-  fill: var(--fog-3);
-}
-.kohra-lamp-pool[data-lit="true"],
-.kohra-lamp-head[data-lit="true"] {
-  fill: var(--sodium);
-  transition-duration: 260ms;
-}
-
-.kohra-tag {
-  background-color: var(--fog-3);
-  color: var(--mist);
-  transition:
-    background-color 1400ms var(--ease-out),
-    color 1400ms var(--ease-out);
-}
-.kohra-tag[data-lit="true"] {
-  background-color: var(--sky);
-  color: var(--mist);
-  transition-duration: 260ms;
-}
-
-.kohra-racer {
-  transition: color 1400ms var(--ease-out);
-}
-
-.kohra-outcome {
-  animation: fade-only 300ms var(--ease-out) both;
-}
-
-.kohra-tick {
-  background-color: var(--fog-3);
-  transition: background-color 700ms var(--ease-out);
-}
-.kohra-tick[data-lit="true"] {
-  background-color: var(--sodium);
-}
-
-.kohra-dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background-color: var(--fog-3);
-  box-shadow: inset 0 0 0 2px var(--fog-4);
-}
-.kohra-dot[data-lit="true"] {
-  background-color: var(--sodium);
-  box-shadow: none;
-}
-
-/* The road's x: the content edge of the 80rem container (hero road's hub end). */
-.kohra-road {
-  left: 0.5rem;
-}
-@media (min-width: 64rem) {
-  .kohra-road {
-    left: calc(max(0px, 50% - 40rem) + 2rem);
-  }
-}
-
-/* Fog drifts; it never glows. */
-@keyframes kohra-drift {
-  to {
-    transform: translateX(-50%);
-  }
-}
-.kohra-drift {
-  animation: kohra-drift 90s linear infinite;
-}
-.kohra-drift-slow {
-  animation: kohra-drift 160s linear infinite reverse;
-}
-.kohra-drift-near {
-  animation: kohra-drift 60s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .kohra-drift,
-  .kohra-drift-slow,
-  .kohra-drift-near {
+  .arrival-rise,
+  .race-bar {
     animation: none;
   }
-  .kohra-button:active:not(:disabled),
-  .kohra-button-dark:active {
-    transform: none;
-  }
-}
-
-/* Hairline number-roll: places opening and folding */
-@keyframes ui-col-in {
-  from { max-width: 0; opacity: 0; }
-  to { max-width: 1em; opacity: 1; }
-}
-@keyframes ui-col-out {
-  from { max-width: 1em; opacity: 1; }
-  to { max-width: 0; opacity: 0; }
 }
