@@ -99,7 +99,7 @@ This is the core of the demo. Ship it first.
 ## Phase 4: Demo polish & hosting (Dec 19, afternoon) · P2 leads
 
 - [ ] **"Simulate 2-Tab Race"** panel: fires two claims at once from one page and shows both responses side by side (backup in case the live two-tab demo misfires).
-- [ ] Deploy the frontend with `aws_amplify_app` + branch (needs a GitHub token in `*.tfvars`). Set API CORS to the Amplify domain.
+- [x] Deploy the frontend to Amplify: **manual deploy** of a static export (`frontend/scripts/deploy.sh`). Git-connected builds fail in our free-plan account (no `AWSServiceRoleForAmplify`). Live: https://main.dp221kandjuwk.amplifyapp.com. CORS stays `*` so local dev keeps working.
 - [ ] Empty, loading and error states. Mobile layout check.
 - [x] Reset button / seed endpoint so the demo always starts clean.
 

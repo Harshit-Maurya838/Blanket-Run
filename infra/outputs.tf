@@ -9,6 +9,11 @@ output "sns_topic_arn" {
 }
 
 output "amplify_url" {
-  description = "Amplify Hosting URL (when github_repo and github_token are set)"
-  value       = length(aws_amplify_app.frontend) > 0 ? "https://main.${aws_amplify_app.frontend[0].default_domain}" : null
+  description = "Amplify Hosting URL (deploy with frontend/scripts/deploy.sh)"
+  value       = "https://main.${aws_amplify_app.frontend.default_domain}"
+}
+
+output "amplify_app_id" {
+  description = "Amplify app id used by frontend/scripts/deploy.sh"
+  value       = aws_amplify_app.frontend.id
 }

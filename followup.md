@@ -140,7 +140,7 @@ cd backend && npm run build
 cd ../infra && terraform plan && terraform apply
 ```
 
-*(Optional — only if deploying the frontend to AWS Amplify via Terraform: add `github_repo = "https://github.com/<owner>/<repo>"` and `github_token = "ghp_..."` to `infra/terraform.tfvars`, then run `terraform apply` and share `amplify_url`.)*
+**Frontend hosting (Amplify, manual deploy):** after any frontend change, run `frontend/scripts/deploy.sh` (needs AWS CLI access + `terraform init` in `infra/`). Live URL: https://main.dp221kandjuwk.amplifyapp.com. Git-connected Amplify builds don't work in our free-plan AWS account, so there's no auto-deploy on push.
 
 ### 2. Verify Reset Endpoint
 ```bash

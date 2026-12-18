@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  output: "export", // static site for Amplify manual deploy (git builds are unavailable in our free-plan account)
+  trailingSlash: true, // emits dispatch/index.html so /dispatch resolves on static hosting
   turbopack: {
     rules: {
       "*.css": {
