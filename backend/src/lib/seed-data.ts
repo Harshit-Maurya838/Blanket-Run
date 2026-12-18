@@ -14,6 +14,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 40,
       pointName: "Hauz Khas Collection Hub",
       zone: "South Delhi",
+      contents: { blankets: 40 },
+      location: [77.2066, 28.5494],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -25,6 +27,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 25,
       pointName: "Saket Community Center",
       zone: "South Delhi",
+      contents: { jackets: 25 },
+      location: [77.2167, 28.5245], // CHECK
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -36,6 +40,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 30,
       pointName: "Connaught Place Dropoff",
       zone: "Central Delhi",
+      contents: { kidsWear: 30 },
+      location: [77.2167, 28.6315],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -47,6 +53,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 50,
       pointName: "Kashmere Gate Depot",
       zone: "North Delhi",
+      contents: { blankets: 50 },
+      location: [77.228, 28.6675],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -58,6 +66,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 20,
       pointName: "Mayur Vihar Phase 1 Hub",
       zone: "East Delhi",
+      contents: { blankets: 20 },
+      location: [77.2945, 28.604], // CHECK
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -69,6 +79,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 35,
       pointName: "Rajouri Garden Store",
       zone: "West Delhi",
+      contents: { jackets: 35 },
+      location: [77.1215, 28.6415],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -80,6 +92,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 18,
       pointName: "Lajpat Nagar Relief Point",
       zone: "South Delhi",
+      contents: { kidsWear: 18 },
+      location: [77.2373, 28.5677],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -91,6 +105,8 @@ export function createSeedItems(now = Date.now()) {
       qty: 45,
       pointName: "Nizamuddin Station Point",
       zone: "Central Delhi",
+      contents: { blankets: 45 },
+      location: [77.2536, 28.5887],
       status: "AVAILABLE",
       updatedAt: now,
     },
@@ -105,6 +121,7 @@ export function createSeedItems(now = Date.now()) {
       zone: "South Delhi",
       stock: { blankets: 18, jackets: 12, kidsWear: 8 },
       threshold: { blankets: 15, jackets: 10, kidsWear: 5 },
+      location: [77.209, 28.5672],
       updatedAt: now,
     },
     {
@@ -115,6 +132,7 @@ export function createSeedItems(now = Date.now()) {
       zone: "Central Delhi",
       stock: { blankets: 24, jackets: 14, kidsWear: 10 },
       threshold: { blankets: 20, jackets: 10, kidsWear: 8 },
+      location: [77.244, 28.656], // CHECK
       updatedAt: now,
     },
     {
@@ -125,6 +143,7 @@ export function createSeedItems(now = Date.now()) {
       zone: "North Delhi",
       stock: { blankets: 22, jackets: 9, kidsWear: 6 },
       threshold: { blankets: 15, jackets: 8, kidsWear: 5 },
+      location: [77.23, 28.665], // CHECK
       updatedAt: now,
     },
     {
@@ -135,6 +154,7 @@ export function createSeedItems(now = Date.now()) {
       zone: "East Delhi",
       stock: { blankets: 16, jackets: 11, kidsWear: 7 },
       threshold: { blankets: 12, jackets: 8, kidsWear: 5 },
+      location: [77.3155, 28.6469],
       updatedAt: now,
     },
   ];

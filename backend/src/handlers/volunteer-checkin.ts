@@ -7,6 +7,7 @@ import { ingestCheckin } from "../lib/remora.ts";
 interface CheckinBody {
   volunteerId?: string;
   note?: string;
+  available?: unknown;
 }
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -17,6 +18,10 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   if (!volunteerId || !note) {
     return json(400, { error: "Missing volunteerId or note" });
   }
+  const available = body?.available;
+  if (available !== undefined && typeof available !== "boolean") {
+    return json(400, { error: "available must be true or false" });
+  }
 
   const now = Date.now();
 
@@ -25,11 +30,13 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
       TableName: TABLE_NAME,
       Key: { PK: `VOL#${volunteerId}`, SK: "META" },
       UpdateExpression:
-        "SET lastCheckin = :note, lastCheckinAt = :now, id = if_not_exists(id, :id)",
+        "SET lastCheckin = :note, lastCheckinAt = :now, id = if_not_exists(id, :id)" +
+        (available === undefined ? "" : ", available = :available, availableUpdatedAt = :now"),
       ExpressionAttributeValues: {
         ":note": note,
         ":now": now,
         ":id": volunteerId,
+        ...(available === undefined ? {} : { ":available": available }),
       },
     }),
   );
@@ -40,6 +47,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
     ok: true,
     volunteerId,
     note,
+    available,
     remoraIngested,
     serverTime: now,
   });

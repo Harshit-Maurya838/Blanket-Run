@@ -1,14 +1,18 @@
 import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
 import { GetCommand, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, TABLE_NAME } from "../lib/db.ts";
-import { json, parseBody } from "../lib/http.ts";
-import { getVolunteerContext } from "../lib/remora.ts";
-import { publishShortageAlert } from "../lib/sns.ts";
+import {
+  dispatchShortageAlert,
+  getShortages,
+  STOCK_KEYS,
+  rerouteCandidates,
+} from "../lib/dispatch.ts";
+import { isConditionalCheckFailed, json, parseBody } from "../lib/http.ts";
 import type {
   BundleRecord,
+  RerouteOffer,
   ShelterRecord,
-  StockCounts,
-  VolunteerRecord,
+  StockKey,
 } from "../lib/types.ts";
 
 interface StockBody {
@@ -17,93 +21,49 @@ interface StockBody {
   kidsWear?: number;
 }
 
-function getShortages(stock: StockCounts, threshold: StockCounts) {
-  const keys: (keyof StockCounts)[] = ["blankets", "jackets", "kidsWear"];
-  return keys
-    .filter((k) => stock[k] < threshold[k])
-    .map((k) => ({
-      item: k,
-      stock: stock[k],
-      threshold: threshold[k],
-      deficit: threshold[k] - stock[k],
-    }));
-}
-
-async function dispatchShortageAlert(
+/** Offer the best qualifying PICKED_UP bundle to `shelter` for `item`; never reroutes by itself. */
+async function offerReroute(
   shelter: ShelterRecord,
-  shortages: ReturnType<typeof getShortages>,
-) {
-  const scanRes = await ddb.send(new ScanCommand({ TableName: TABLE_NAME }));
-  const items = scanRes.Items ?? [];
-  const volunteers = items.filter((i) =>
-    String(i.PK).startsWith("VOL#"),
-  ) as VolunteerRecord[];
-  const openBundles = items.filter(
-    (i) =>
-      String(i.PK).startsWith("BUNDLE#") &&
-      i.status === "AVAILABLE" &&
-      i.zone === shelter.zone,
-  ) as BundleRecord[];
-
-  const query = `Volunteers near ${shelter.zone} with a car or availability tonight`;
-  const contexts = await Promise.all(
-    volunteers.map(async (v) => ({
-      volunteer: v,
-      context: await getVolunteerContext(v.id, query),
-    })),
-  );
-
-  const scored = contexts
-    .map(({ volunteer, context }) => {
-      const text = `${volunteer.vehicle} ${volunteer.zone} ${volunteer.lastCheckin ?? ""} ${context ?? ""}`.toLowerCase();
-      let score = 0;
-      if (volunteer.zone === shelter.zone) score += 40;
-      if (text.includes(shelter.zone.toLowerCase())) score += 30;
-      if (/\b(car|suv|hatchback|van)\b/.test(text)) score += 25;
-      if (context) score += 10;
-      return { volunteer, context, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const best = scored[0];
-  const shortageSummary = shortages
-    .map((s) => `${s.item}: ${s.stock}/${s.threshold} (need ${s.deficit})`)
-    .join(", ");
-  const bundleNote =
-    openBundles.length > 0
-      ? `Open bundle in ${shelter.zone}: #${openBundles[0].id} (${openBundles[0].items} at ${openBundles[0].pointName}).`
-      : `No open bundles currently in ${shelter.zone}.`;
-
-  const volunteerName = best?.volunteer.name ?? "On-call volunteer";
-  const vehicle = best?.volunteer.vehicle ?? "Available vehicle";
-  const reason = best?.context
-    ? `Remora match: ${best.context}`
-    : best?.volunteer.lastCheckin
-      ? `Check-in: "${best.volunteer.lastCheckin}"`
-      : `Zone/vehicle match (${best?.volunteer.zone ?? shelter.zone}, ${vehicle})`;
-
-  const message = [
-    `SHORTAGE ALERT: ${shelter.name} (${shelter.zone})`,
-    `Needs: ${shortageSummary}`,
-    `Matched volunteer: ${volunteerName} (${vehicle})`,
-    `Why: ${reason}`,
-    bundleNote,
-  ].join("\n");
-
-  const snsResult = await publishShortageAlert(
-    `[Blanket Run] Shortage at ${shelter.name} — ${volunteerName} matched`,
-    message,
-  );
-
-  return {
-    volunteerId: best?.volunteer.id ?? "unassigned",
-    volunteerName,
-    vehicle,
-    reason,
-    remoraUsed: Boolean(best?.context),
-    snsPublished: snsResult.published,
-    messageId: snsResult.messageId,
-  };
+  item: StockKey,
+  deficit: number,
+  bundles: BundleRecord[],
+  shelters: ShelterRecord[],
+  now: number,
+): Promise<{ bundleId: string; offer: RerouteOffer } | null> {
+  for (const bundle of rerouteCandidates(bundles, shelters, shelter, item)) {
+    const from = shelters.find((s) => s.id === bundle.targetShelterId)!;
+    const offer: RerouteOffer = {
+      from: from.id,
+      to: shelter.id,
+      item,
+      reason: `${shelter.name} is short ${deficit} ${item}; ${from.name} is not`,
+      createdAt: now,
+    };
+    try {
+      await ddb.send(
+        new UpdateCommand({
+          TableName: TABLE_NAME,
+          Key: { PK: bundle.PK, SK: "META" },
+          ConditionExpression:
+            "#status = :pickedUp AND attribute_not_exists(rerouteOffer) AND targetShelterId = :from",
+          UpdateExpression: "SET rerouteOffer = :offer, updatedAt = :now",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: {
+            ":pickedUp": "PICKED_UP",
+            ":from": from.id,
+            ":offer": offer,
+            ":now": now,
+          },
+        }),
+      );
+      bundle.rerouteOffer = offer; // so a second shortage item in this request skips it
+      return { bundleId: bundle.id, offer };
+    } catch (err) {
+      if (!isConditionalCheckFailed(err)) throw err;
+      // Bundle changed since the scan (delivered, offered, rerouted): try the next one.
+    }
+  }
+  return null;
 }
 
 export const handler: APIGatewayProxyHandlerV2 = async (event) => {
@@ -124,50 +84,62 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   }
 
   const current = existing.Item as ShelterRecord;
-  const nextStock: StockCounts = {
-    blankets:
-      typeof body.blankets === "number" && body.blankets >= 0
-        ? Math.floor(body.blankets)
-        : current.stock.blankets,
-    jackets:
-      typeof body.jackets === "number" && body.jackets >= 0
-        ? Math.floor(body.jackets)
-        : current.stock.jackets,
-    kidsWear:
-      typeof body.kidsWear === "number" && body.kidsWear >= 0
-        ? Math.floor(body.kidsWear)
-        : current.stock.kidsWear,
-  };
+  // Set only the keys that were sent, so a concurrent deliver's increment of another key is kept.
+  const sent = STOCK_KEYS.filter((k) => typeof body[k] === "number" && body[k] >= 0);
+  const names: Record<string, string> = { "#stock": "stock" };
+  const values: Record<string, unknown> = {};
+  for (const [i, k] of sent.entries()) {
+    names[`#k${i}`] = k;
+    values[`:v${i}`] = Math.floor(body[k]!);
+  }
 
   const now = Date.now();
   const updated = await ddb.send(
     new UpdateCommand({
       TableName: TABLE_NAME,
       Key: key,
-      UpdateExpression: "SET stock = :stock, updatedAt = :now",
-      ExpressionAttributeValues: {
-        ":stock": nextStock,
-        ":now": now,
-      },
+      UpdateExpression: `SET ${[...sent.map((_, i) => `#stock.#k${i} = :v${i}`), "updatedAt = :now"].join(", ")}`,
+      ExpressionAttributeNames: sent.length > 0 ? names : undefined,
+      ExpressionAttributeValues: { ...values, ":now": now },
       ReturnValues: "ALL_NEW",
     }),
   );
 
   const shelter = updated.Attributes as ShelterRecord;
-  const prevShortages = getShortages(current.stock, current.threshold);
+  const prevShortItems = getShortages(current.stock, current.threshold).map((s) => s.item);
   const shortages = getShortages(shelter.stock, shelter.threshold);
-  const crossedBelowThreshold =
-    shortages.length > prevShortages.length ||
-    (shortages.length > 0 && prevShortages.length === 0);
+  // Per item: a shortage is new if that item was not below threshold before this update.
+  const fresh = shortages.filter((s) => !prevShortItems.includes(s.item));
 
-  const dispatchAlert = crossedBelowThreshold
-    ? await dispatchShortageAlert(shelter, shortages)
-    : null;
+  let reroute: { bundleId: string; offer: RerouteOffer } | null = null;
+  const unhandled: typeof fresh = [];
+  if (fresh.length > 0) {
+    const scan = await ddb.send(
+      new ScanCommand({
+        TableName: TABLE_NAME,
+        FilterExpression: "(begins_with(PK, :b) OR begins_with(PK, :s)) AND SK = :meta",
+        ExpressionAttributeValues: { ":b": "BUNDLE#", ":s": "SHELTER#", ":meta": "META" },
+      }),
+    );
+    const items = scan.Items ?? [];
+    const bundles = items.filter((i) => String(i.PK).startsWith("BUNDLE#")) as BundleRecord[];
+    const shelters = items.filter((i) => String(i.PK).startsWith("SHELTER#")) as ShelterRecord[];
+    for (const s of fresh) {
+      const offered = await offerReroute(shelter, s.item, s.deficit, bundles, shelters, now);
+      if (offered) reroute ??= offered;
+      else unhandled.push(s);
+    }
+  }
+
+  const dispatchAlert =
+    unhandled.length > 0 ? await dispatchShortageAlert(shelter, unhandled) : null;
 
   return json(200, {
     shelter,
     shortages,
-    crossedBelowThreshold,
+    newShortages: fresh.map((s) => s.item),
+    crossedBelowThreshold: fresh.length > 0,
+    reroute,
     dispatchAlert,
     serverTime: now,
   });
