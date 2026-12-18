@@ -44,8 +44,8 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
         ConditionExpression:
           "attribute_exists(PK) AND ((#status = :available AND attribute_not_exists(claimedBy)) OR (#status = :locked AND claimExpiresAt < :now))",
         UpdateExpression: targetShelterId
-          ? "SET #status = :locked, claimedBy = :volunteerId, claimExpiresAt = :expiresAt, updatedAt = :now, targetShelterId = :target"
-          : "SET #status = :locked, claimedBy = :volunteerId, claimExpiresAt = :expiresAt, updatedAt = :now REMOVE targetShelterId",
+          ? "SET #status = :locked, claimedBy = :volunteerId, claimExpiresAt = :expiresAt, updatedAt = :now, targetShelterId = :target REMOVE rerouteOffer"
+          : "SET #status = :locked, claimedBy = :volunteerId, claimExpiresAt = :expiresAt, updatedAt = :now REMOVE targetShelterId, rerouteOffer",
         ExpressionAttributeNames: {
           "#status": "status",
         },

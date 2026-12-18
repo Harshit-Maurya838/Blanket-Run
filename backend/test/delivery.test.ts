@@ -8,6 +8,7 @@ import { handler as claim } from "../src/handlers/claim-bundle.ts";
 import { handler as confirm } from "../src/handlers/confirm-pickup.ts";
 import { handler as deliver } from "../src/handlers/deliver-bundle.ts";
 import { handler as sweep } from "../src/handlers/sweep-expired-claims.ts";
+import { handler as release } from "../src/handlers/release-bundle.ts";
 
 async function pickUp(id: string, volunteerId: string, targetShelterId?: string) {
   assert.equal((await call(claim, id, { volunteerId, targetShelterId })).status, 200);
@@ -142,4 +143,41 @@ test("sweep releases an expired lease nobody reclaimed", async () => {
   const swept = await call(sweep, undefined);
   assert.deepEqual(swept.body.sweptIds, ["101"]);
   assert.equal(fake.get("BUNDLE#101")!.status, "AVAILABLE");
+});
+
+/** 101 LOCKED by prasanna with a stale target and offer, as if left behind by an earlier trip. */
+function putStaleLock(claimExpiresAt: number) {
+  fake.put({
+    ...fake.get("BUNDLE#101"),
+    status: "LOCKED",
+    claimedBy: "prasanna",
+    claimExpiresAt,
+    targetShelterId: "s1",
+    rerouteOffer: { from: "s1", to: "s2", item: "blankets", reason: "stale", createdAt: 1 },
+  });
+}
+
+async function assertFreshClaim() {
+  const claimed = await call(claim, "101", { volunteerId: "harshit" });
+  assert.equal(claimed.status, 200);
+  assert.equal(claimed.body.bundle.targetShelterId, undefined);
+  assert.equal(claimed.body.bundle.rerouteOffer, undefined);
+  const confirmed = await call(confirm, "101", { volunteerId: "harshit" });
+  assert.equal(confirmed.status, 200);
+  assert.equal(confirmed.body.bundle.rerouteOffer, undefined);
+  assert.equal(fake.get("BUNDLE#101")!.rerouteOffer, undefined);
+}
+
+test("release then claim: the new claim drops the stale target and reroute offer", async () => {
+  seed();
+  putStaleLock(Date.now() + 60_000);
+  assert.equal((await call(release, "101", { volunteerId: "prasanna" })).status, 200);
+  await assertFreshClaim();
+});
+
+test("sweep then claim: the new claim drops the stale target and reroute offer", async () => {
+  seed();
+  putStaleLock(Date.now() - 1000);
+  assert.deepEqual((await call(sweep, undefined)).body.sweptIds, ["101"]);
+  await assertFreshClaim();
 });
