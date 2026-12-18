@@ -88,6 +88,8 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
     };
     let created: MlMap;
     try {
+      // The bundler moves maplibre into a chunk, so its sibling worker file is missing; serve it from public/ (see predev/prebuild).
+      maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
       created = new maplibregl.Map({
         container: containerRef.current,
         style: STYLE,
