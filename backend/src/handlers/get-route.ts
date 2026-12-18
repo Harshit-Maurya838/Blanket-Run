@@ -2,12 +2,8 @@ import type { APIGatewayProxyHandlerV2 } from "aws-lambda";
 import { GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { ddb, TABLE_NAME } from "../lib/db.ts";
 import { json } from "../lib/http.ts";
-import { calculateRoute, type LngLat } from "../lib/geo-routes.ts";
-import type { BundleRecord, ShelterRecord } from "../lib/types.ts";
-
-// shortcut: CONTRACT §1 fields not yet in lib/types.ts on this branch; drop once feat/backend's types merge.
-type Bundle = BundleRecord & { location?: LngLat; targetShelterId?: string };
-type Shelter = ShelterRecord & { location?: LngLat };
+import { calculateRoute } from "../lib/geo-routes.ts";
+import type { BundleRecord, LngLat, ShelterRecord } from "../lib/types.ts";
 
 interface CachedRoute {
   bundleId: string;
@@ -25,7 +21,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   if (!id) return json(400, { error: "Missing bundle id" });
 
   const bundle = (await ddb.send(new GetCommand({ TableName: TABLE_NAME, Key: { PK: `BUNDLE#${id}`, SK: "META" } })))
-    .Item as Bundle | undefined;
+    .Item as BundleRecord | undefined;
   if (!bundle) return json(404, { error: `Bundle ${id} not found` });
 
   const to = event.queryStringParameters?.to?.trim() || bundle.targetShelterId;
@@ -37,7 +33,7 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   if (hit) return json(200, { ...pick(hit), cached: true, serverTime: Date.now() });
 
   const shelter = (await ddb.send(new GetCommand({ TableName: TABLE_NAME, Key: { PK: `SHELTER#${to}`, SK: "META" } })))
-    .Item as Shelter | undefined;
+    .Item as ShelterRecord | undefined;
   if (!shelter) return json(404, { error: `Shelter ${to} not found` });
   if (!bundle.location || !shelter.location) {
     return json(404, { error: `No location for bundle ${id} or shelter ${to}` });
