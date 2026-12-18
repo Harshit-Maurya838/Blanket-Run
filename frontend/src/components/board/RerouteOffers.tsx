@@ -49,23 +49,23 @@ export function RerouteOffers({
         return (
           <div
             key={`${bundle.id}-${offer.createdAt}`}
-            className="notice-enter rounded-xl border border-[#f4d4a6] bg-[#fef3e2] p-4 sm:p-5"
+            className="notice-enter rounded-none border border-[var(--sodium)] bg-[var(--fog-2)] p-4 sm:p-5"
           >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0">
-                <p className="text-xs font-medium text-[#8a3c06]">
+                <p className="text-xs font-medium text-[var(--sodium)]">
                   Reroute offer · Bundle #{bundle.id} ·{" "}
                   {ITEM_LABEL[offer.item]}
                 </p>
-                <p className="mt-1 text-sm font-semibold text-[#171714]">
-                  <span className="text-[#5c5c54] line-through decoration-1">
+                <p className="mt-1 text-sm font-semibold text-[var(--mist)]">
+                  <span className="text-[var(--mist-2)] line-through decoration-1">
                     {name(offer.from)}
                   </span>{" "}
                   <span aria-hidden="true">→</span>
                   <span className="sr-only">to</span> {name(offer.to)}
                 </p>
-                <p className="mt-1 text-xs text-[#45453e]">{offer.reason}</p>
-                <p className="mt-1 text-xs text-[#5c5c54]">
+                <p className="mt-1 text-xs text-[var(--mist-2)]">{offer.reason}</p>
+                <p className="mt-1 text-xs text-[var(--mist-2)]">
                   {bundle.items} with {isMine ? "you" : driver}. Nothing
                   changes until the driver answers.
                 </p>
@@ -77,7 +77,7 @@ export function RerouteOffers({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onRespond(bundle, true)}
-                    className="btn-tactile flex-1 rounded-lg bg-[#d9480f] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#b83b0a] disabled:opacity-50 sm:flex-none"
+                    className="btn-tactile flex-1 rounded-none bg-[var(--sodium)] px-3.5 py-1.5 text-xs font-medium text-[var(--sky)] hover:brightness-110 disabled:bg-[var(--fog-3)] disabled:text-[var(--mist-2)] sm:flex-none"
                   >
                     {isBusy ? "Saving..." : "Accept reroute"}
                   </button>
@@ -85,13 +85,13 @@ export function RerouteOffers({
                     type="button"
                     disabled={isBusy}
                     onClick={() => onRespond(bundle, false)}
-                    className="btn-tactile flex-1 rounded-lg border border-[#e2e2da] bg-white px-3 py-1.5 text-xs font-medium text-[#5c5c54] hover:border-[#c8c8be] hover:text-[#171714] disabled:opacity-50 sm:flex-none"
+                    className="btn-tactile flex-1 rounded-none border border-[var(--fog-3)] bg-[var(--fog-1)] px-3 py-1.5 text-xs font-medium text-[var(--mist-2)] hover:border-[var(--fog-4)] hover:text-[var(--mist)] disabled:opacity-50 sm:flex-none"
                   >
                     Decline
                   </button>
                 </div>
               ) : (
-                <span className="shrink-0 text-xs text-[#8a3c06]">
+                <span className="shrink-0 text-xs text-[var(--sodium)]">
                   Waiting for {driver}
                 </span>
               )}

@@ -54,13 +54,19 @@ async function requestJson<T>(
   path: string,
   init?: RequestInit,
 ): Promise<ApiResult<T>> {
-  const res = await fetch(`${API_URL}${path}`, {
-    ...init,
-    headers: {
-      "content-type": "application/json",
-      ...init?.headers,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_URL}${path}`, {
+      ...init,
+      headers: {
+        "content-type": "application/json",
+        ...init?.headers,
+      },
+    });
+  } catch {
+    // Network down or CORS: report it like any failed request so busy buttons reset.
+    return { ok: false, status: 0, error: "Could not reach the dispatch API." };
+  }
   const body = (await res.json().catch(() => null)) as
     | (T & { error?: string })
     | null;
