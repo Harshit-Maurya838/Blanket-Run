@@ -14,11 +14,13 @@ import {
   listShelters,
   releaseBundle,
   resetDemo,
+  respondReroute,
   submitCheckin,
   triggerSweep,
   updateShelterStock,
 } from "@/lib/api";
 import { VOLUNTEERS } from "@/lib/mock-data";
+import { RerouteOffers } from "@/components/board/RerouteOffers";
 import type {
   AskDispatchResponse,
   Bundle,
@@ -398,6 +400,58 @@ export function BundleBoard() {
     }
   };
 
+  const handleReroute = async (bundle: Bundle, accept: boolean) => {
+    const offer = bundle.rerouteOffer;
+    if (!offer) return;
+    setBusyId(bundle.id);
+    const res = await respondReroute(
+      bundle.id,
+      volunteerId,
+      accept,
+      offer.createdAt,
+    );
+    setBusyId(null);
+
+    if (res.ok && res.data) {
+      const { bundle: next, dispatchAlert } = res.data;
+      putBundle(next);
+      if (dispatchAlert) {
+        setDispatchLog((prev) => [
+          {
+            ...dispatchAlert,
+            shelterName: shelterName(offer.to),
+            timestamp: res.data!.serverTime,
+          },
+          ...prev,
+        ]);
+      }
+      pushNotice(
+        accept ? "success" : "info",
+        accept
+          ? `Rerouted #${bundle.id} to ${shelterName(offer.to)}`
+          : `Kept #${bundle.id} on its way to ${shelterName(offer.from)}`,
+        accept
+          ? `Deliver there instead of ${shelterName(offer.from)}.`
+          : dispatchAlert
+            ? `Matched ${dispatchAlert.volunteerName} (${dispatchAlert.vehicle}) for ${shelterName(offer.to)} instead.`
+            : "No available volunteer to match for the shortage.",
+        "200 OK",
+      );
+      return;
+    }
+
+    // A stale or answered offer: show the bundle as the server has it now.
+    const current = errorBundle(res);
+    if (current) putBundle(current);
+    else void refresh();
+    pushNotice(
+      "conflict",
+      `Reroute for #${bundle.id} not applied`,
+      describeError(errorCode(res), res.error),
+      `${res.status} ${errorCode(res) ?? ""}`.trim(),
+    );
+  };
+
   const handleSweep = async () => {
     setSweeping(true);
     const res = await triggerSweep();
@@ -427,7 +481,8 @@ export function BundleBoard() {
 
   const handleTriggerShortage = async (shelter: Shelter) => {
     setBusyShelterId(shelter.id);
-    const targetBlankets = Math.max(2, shelter.threshold.blankets - 10);
+    // threshold - 14: Yamuna Pushta goes 24 -> 6, as in the demo script
+    const targetBlankets = Math.max(2, shelter.threshold.blankets - 14);
     const res = await updateShelterStock(shelter.id, {
       blankets: targetBlankets,
     });
@@ -438,6 +493,8 @@ export function BundleBoard() {
         prev.map((s) => (s.id === shelter.id ? res.data!.shelter : s)),
       );
       const alert = res.data.dispatchAlert;
+      const reroute = res.data.reroute;
+      if (reroute) void refresh(); // the offer lives on the bundle
       if (alert) {
         setDispatchLog((prev) => [
           {
@@ -451,10 +508,16 @@ export function BundleBoard() {
       pushNotice(
         "conflict",
         `Shortage triggered at ${shelter.name}`,
-        alert
+        reroute
+          ? `Reroute offered to bundle #${reroute.bundleId}, already on the road. No new volunteer alerted.`
+          : alert
           ? `Matched ${alert.volunteerName} (${alert.vehicle}). ${alert.snsPublished ? "SNS alert sent." : "SNS ready when deployed."}`
           : `Blankets dropped to ${targetBlankets} (threshold ${shelter.threshold.blankets}).`,
-        alert?.snsPublished ? "SNS Published" : "Threshold crossed",
+        reroute
+          ? "Reroute offered"
+          : alert?.snsPublished
+            ? "SNS Published"
+            : "Threshold crossed",
       );
     }
   };
@@ -796,6 +859,14 @@ export function BundleBoard() {
             })}
           </div>
         </div>
+
+        <RerouteOffers
+          bundles={bundles}
+          shelters={shelters}
+          volunteerId={volunteerId}
+          busyId={busyId}
+          onRespond={(b, accept) => void handleReroute(b, accept)}
+        />
 
         {/* Simulate 2-Tab Race Panel */}
         <section className="mb-6 rounded-xl border border-[#e2e2da] bg-white p-4 sm:p-5">

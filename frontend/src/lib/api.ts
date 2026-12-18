@@ -202,7 +202,7 @@ export async function claimBundle(
     status: "LOCKED",
     claimedBy: volunteerId,
     claimExpiresAt: now + MOCK_LEASE_MS,
-    targetShelterId: targetShelterId ?? current.targetShelterId,
+    targetShelterId, // like the backend: no target sent clears a stale one
     updatedAt: now,
   };
   mockStore[idx] = updated;
