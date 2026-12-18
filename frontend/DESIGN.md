@@ -113,7 +113,7 @@ A Delhi winter night. Night-slate sky sits over stacked bands of flat fog, and e
 
 Density is low and the scale is large. A heavy, condensed display face carries short declaratives, quiet Geist body copy explains the mechanism, and real data (status codes, condition expressions, alert text) appears in mono on sky panels. One road line runs down the page from the collection hub to the shelter, and the amber closing band is where it arrives.
 
-**Scope: two live systems.** Kohra is the world of the homepage (`/`) only, scoped under the `.kohra` root class. The `/dispatch` board still runs on the incumbent system: a warm grey ground (#f6f6f3), white surfaces, a burnt-orange accent (#d9480f), Geist only, rounded cards (8–12px) and green/rose/blue status pills. Its tokens are the `:root` custom properties at the top of `src/app/globals.css`, plus hex values hard-coded in `BundleBoard.tsx`. **Unresolved:** whether /dispatch gets restyled into Kohra. Until someone decides, new homepage-style surfaces use Kohra and changes to /dispatch keep its incumbent look. Don't blend the two on one surface.
+**Scope: one system.** Kohra started as the homepage (`/`) world, scoped under the `.kohra` root class. On Dec 18 `/dispatch` was restyled into Kohra too: its colours (`--sky`, `--fog-*`, `--mist`, `--sodium`), square corners and Bricolage display headings, with the board's layout unchanged. The old warm-grey, burnt-orange, rounded-card look is retired; don't bring it back on new surfaces.
 
 **Key Characteristics:**
 - One-bit state: unlit fog tint or lit sodium. Nothing else carries status.
@@ -234,4 +234,4 @@ A row of 45 unbroken ticks, one per lease minute. Remaining minutes are lit sodi
 - **Don't** round buttons, tags, panels or sections. Round shapes are only for lamp points and road markers.
 - **Don't** draw a second road, section-top rules or stepper dots. There is one road.
 - **Do** keep mist-3 (#8e98a3) for faded text only; it holds about 4.7:1 on far fog and 5.3:1 on sky.
-- **Don't** mix Kohra tokens into /dispatch, or /dispatch's warm grey, orange and rounded cards into Kohra, until the restyle decision is made.
+- **Don't** reintroduce the retired /dispatch look (warm grey, burnt orange, rounded cards) on any surface.
