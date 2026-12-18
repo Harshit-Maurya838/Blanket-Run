@@ -50,7 +50,8 @@ Add a GSI `status-index` (on `status`) only if the sweep scan is slow. With demo
 
 ## Phase 0: Setup (Dec 17, evening) · both
 
-- [ ] **Console, one time only:** turn on root MFA, create an IAM user or SSO login with access keys, and set a **billing budget alert** ($5).
+- [x] IAM user with access keys, and a **$15/month budget** with email alerts (80% actual, 100% forecast).
+- [ ] **Root MFA** (console, one time only).
 - [x] Install Terraform ≥ 1.10 and AWS CLI v2, then run `aws configure` with region `ap-southeast-2`. _(Our free-plan AWS project only allows Sydney; every other region is denied by an org SCP.)_
 - [x] State bucket, created once by hand: `aws s3 mb s3://blanket-run-tfstate-<suffix>` with versioning on.
 - [x] Repo layout: `infra/` (Terraform), `backend/` (Lambda TypeScript + esbuild), `frontend/` (Next.js).
@@ -98,7 +99,7 @@ This is the core of the demo. Ship it first.
 
 ## Phase 4: Demo polish & hosting (Dec 19, afternoon) · P2 leads
 
-- [ ] **"Simulate 2-Tab Race"** panel: fires two claims at once from one page and shows both responses side by side (backup in case the live two-tab demo misfires).
+- [x] **"Simulate 2-Tab Race"** panel: fires two claims at once from one page and shows both responses side by side (backup in case the live two-tab demo misfires).
 - [x] Deploy the frontend to Amplify: **manual deploy** of a static export (`frontend/scripts/deploy.sh`). Git-connected builds fail in our free-plan account (no `AWSServiceRoleForAmplify`). Live: https://main.dp221kandjuwk.amplifyapp.com. CORS stays `*` so local dev keeps working.
 - [ ] Empty, loading and error states. Mobile layout check.
 - [x] Reset button / seed endpoint so the demo always starts clean.
