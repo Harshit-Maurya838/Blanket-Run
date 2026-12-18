@@ -6,6 +6,7 @@ locals {
     "claim-bundle"         = { route = "POST /bundles/{id}/claim" }
     "confirm-pickup"       = { route = "POST /bundles/{id}/confirm" }
     "release-bundle"       = { route = "POST /bundles/{id}/release" }
+    "deliver-bundle"       = { route = "POST /bundles/{id}/deliver" }
     "sweep-expired-claims" = { route = "POST /admin/sweep" }
     "list-shelters"        = { route = "GET /shelters" }
     "shelter-update"       = { route = "POST /shelters/{id}/stock" }

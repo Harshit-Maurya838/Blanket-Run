@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit",
     "spike:remora": "node --experimental-strip-types scripts/remora-spike.ts",
     "seed": "node --experimental-strip-types scripts/seed.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
     "test:race": "node --experimental-strip-types scripts/race-test.ts"
   },
   "devDependencies": {
