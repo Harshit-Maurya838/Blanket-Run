@@ -91,7 +91,7 @@ resource "aws_lambda_function" "fn" {
   handler          = "index.handler"
   architectures    = ["arm64"]
   memory_size      = 256
-  timeout          = 10
+  timeout          = 29 # Remora ingest(sync) can exceed 10s; HTTP API caps at 30s
   filename         = data.archive_file.fn[each.key].output_path
   source_code_hash = data.archive_file.fn[each.key].output_base64sha256
 

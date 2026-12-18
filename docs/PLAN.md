@@ -55,7 +55,7 @@ Add a GSI `status-index` (on `status`) only if the sweep scan is slow. With demo
 - [x] State bucket, created once by hand: `aws s3 mb s3://blanket-run-tfstate-<suffix>` with versioning on.
 - [x] Repo layout: `infra/` (Terraform), `backend/` (Lambda TypeScript + esbuild), `frontend/` (Next.js).
 - [x] Add a `.gitignore` covering `.terraform/`, `*.tfstate*`, `*.tfvars` (secrets such as the Remora key), `backend/dist/`.
-- [ ] **Spike Remora:** get an API key, then `REMORA_API_KEY=... npm run spike:remora` in `backend/`. If it's blocked, fall back to storing check-ins in DynamoDB plus simple matching on zone and vehicle.
+- [x] **Spike Remora:** get an API key, then `REMORA_API_KEY=... npm run spike:remora` in `backend/`. If it's blocked, fall back to storing check-ins in DynamoDB plus simple matching on zone and vehicle.
   - ⚠️ Remora memory is **per `userId`** (no cross-user search). Plan: `userId = vol_<id>` per volunteer. Dispatch filters candidates by zone in DynamoDB first, then calls `context()` for each candidate (3–5 calls, run in parallel) and ranks them.
 - [x] Agree on the API shapes above so P2 can build against mock JSON.
 
@@ -86,10 +86,11 @@ This is the core of the demo. Ship it first.
 
 ## Phase 3: Shortage alerts + Remora dispatch (Dec 19, morning) · P1
 
-- [ ] SNS topic + email subscriptions in Terraform (each address must click the confirmation link). Subscribe team phones and emails (verify SMS sandbox limits in `ap-southeast-2`; email is the safe fallback).
-- [ ] `VolunteerCheckin`: `remora.ingest()` of free text such as *"Got a car today, covering South Delhi after 7 PM"*.
-- [ ] Shortage flow in `ShelterUpdate`: on a threshold crossing, call `remora.context("volunteers near <zone> with car")`, combine with DynamoDB volunteers and open bundles, pick the best match, and publish a personalized SNS message.
-- [ ] `AskDispatch`: rank shelters by shortfall and the volunteer's Remora context, then return the top suggestion.
+- [x] SNS topic + email subscriptions in Terraform (each address must click the confirmation link). Subscribe team phones and emails (verify SMS sandbox limits in `ap-southeast-2`; email is the safe fallback).
+- [x] `VolunteerCheckin`: `remora.ingest()` of free text such as *"Got a car today, covering South Delhi after 7 PM"*.
+- [x] Shortage flow in `ShelterUpdate`: on a threshold crossing, call `remora.context("volunteers near <zone> with car")`, combine with DynamoDB volunteers and open bundles, pick the best match, and publish a personalized SNS message.
+- [x] `AskDispatch`: rank shelters by shortfall and the volunteer's Remora context, then return the top suggestion.
+- Note: Remora `ingest(sync)` takes ~15 s, so Lambda timeout is 29 s (HTTP API cap is 30 s). The UI should show a pending state on check-in.
 
 **P2:** Remora Memory Panel (check-in box and recent memories), Q&A box, dispatch log panel showing who was alerted and why.
 
@@ -100,7 +101,7 @@ This is the core of the demo. Ship it first.
 - [ ] **"Simulate 2-Tab Race"** panel: fires two claims at once from one page and shows both responses side by side (backup in case the live two-tab demo misfires).
 - [ ] Deploy the frontend with `aws_amplify_app` + branch (needs a GitHub token in `*.tfvars`). Set API CORS to the Amplify domain.
 - [ ] Empty, loading and error states. Mobile layout check.
-- [ ] Reset button / seed endpoint so the demo always starts clean.
+- [x] Reset button / seed endpoint so the demo always starts clean.
 
 **Done when:** a stranger can open the public URL and click through every feature.
 
