@@ -91,6 +91,40 @@
   margin-bottom: 4px;
 }
 
+.br-map-legend {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  width: fit-content;
+  margin: 0;
+  padding: 7px 10px;
+  list-style: none;
+  border-radius: 8px;
+  background-color: rgb(27 35 48 / 0.88);
+  color: var(--mist);
+  font: 500 11px/1.2 var(--font-geist-mono), ui-monospace, monospace;
+  pointer-events: none;
+}
+.br-map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.br-map-legend .br-lamp {
+  flex: none;
+}
+.br-legend-route {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background-color: var(--sodium);
+  box-shadow: 0 0 6px 1px rgb(243 154 43 / 0.6);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .br-lamp[data-short="true"] {
     animation: none;

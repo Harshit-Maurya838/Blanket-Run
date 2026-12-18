@@ -32,6 +32,26 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 const isShort = (s: Shelter) =>
   (Object.keys(s.threshold) as (keyof Shelter["stock"])[]).some((k) => (s.stock[k] ?? 0) < s.threshold[k]);
 
+// A hub this close to a shelter (about 400 m) would sit under the shelter's lamp at city zoom.
+const NEAR_DEG = 0.004;
+const nearAny = (p: LngLat, others: (LngLat | undefined)[]) =>
+  others.some((o) => o && Math.abs(o[0] - p[0]) < NEAR_DEG && Math.abs(o[1] - p[1]) < NEAR_DEG);
+
+/** Fit every point inside the padded view. fitBounds is loose or tight under pitch and bearing, so then step the zoom until it just fits. */
+function frameAll(map: MlMap, pts: LngLat[], pad: { top: number; right: number; bottom: number; left: number }) {
+  if (!pts.length) return;
+  const bounds = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+  map.fitBounds(bounds, { padding: pad, pitch: 55, bearing: -15, maxZoom: 13, duration: 0 });
+  const { clientWidth: w, clientHeight: h } = map.getContainer();
+  const inside = () =>
+    pts.every((p) => {
+      const { x, y } = map.project(p);
+      return x >= pad.left && x <= w - pad.right && y >= pad.top && y <= h - pad.bottom;
+    });
+  for (let i = 0; i < 30 && inside() && map.getZoom() < 13; i++) map.setZoom(map.getZoom() + 0.1);
+  while (!inside() && map.getZoom() > map.getMinZoom()) map.setZoom(map.getZoom() - 0.05);
+}
+
 function lamp(kind: "hub" | "shelter"): HTMLDivElement {
   const el = document.createElement("div");
   el.className = "br-lamp";
@@ -43,6 +63,8 @@ function lamp(kind: "hub" | "shelter"): HTMLDivElement {
 /** Client-only. Load with next/dynamic({ ssr: false }). See docs/CONTRACT.md §5. */
 export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, onError }: DispatchMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const legendRef = useRef<HTMLUListElement>(null);
+  const noteRef = useRef<HTMLParagraphElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markersRef = useRef(new Map<string, Marker>());
   const vehicleRef = useRef<Marker | null>(null);
@@ -154,11 +176,14 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
     const map = mapRef.current;
     if (!map || !ready) return;
     const seen = new Set<string>();
+    const shelterSpots = shelters.map((s) => s.location);
     const place = (id: string, kind: "hub" | "shelter", at: LngLat, label: string, attrs: Record<string, string>) => {
       seen.add(id);
       let marker = markersRef.current.get(id);
       if (!marker) {
-        marker = new maplibregl.Marker({ element: lamp(kind) }).setLngLat(at).addTo(map);
+        // Nudge a hub that sits on top of a shelter (Kashmere Gate) to the side so both lamps show.
+        const offset: [number, number] = kind === "hub" && nearAny(at, shelterSpots) ? [-16, 0] : [0, 0];
+        marker = new maplibregl.Marker({ element: lamp(kind), offset }).setLngLat(at).addTo(map);
         markersRef.current.set(id, marker);
       }
       const el = marker.getElement();
@@ -188,6 +213,29 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
       }
     }
   }, [bundles, shelters, ready]);
+
+  // Frame every hub and shelter, clear of the legend and the reroute note; refit on resize.
+  const pointsKey = JSON.stringify([...bundles, ...shelters].map((x) => x.location ?? null));
+  const hasNote = note !== null;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const pts = [...bundles, ...shelters].flatMap((x) => (x.location ? [x.location] : []));
+    const frame = () =>
+      frameAll(map, pts, {
+        top: (legendRef.current?.offsetHeight ?? 0) + 28,
+        right: 28,
+        bottom: (noteRef.current?.offsetHeight ?? 0) + 28,
+        left: 28,
+      });
+    frame();
+    map.on("resize", frame);
+    return () => {
+      map.off("resize", frame);
+    };
+    // pointsKey stands in for bundles and shelters: only positions matter here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointsKey, hasNote, ready]);
 
   // Routes: detect reroutes (targetShelterId changed between renders), then fetch active and old lines.
   useEffect(() => {
@@ -267,7 +315,7 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
     return () => cancelAnimationFrame(raf); // the next run redraws every line in full
   }, [lines]);
 
-  // Frame the focus route and move the simulated vehicle along it.
+  // Move the simulated vehicle along the focus route (framing is done above, for all points).
   const focus =
     lines.find((l) => l.kind === "active" && l.bundleId === focusBundleId) ?? lines.find((l) => l.kind === "active");
   const focusKey = focus ? `${focus.bundleId}:${focus.route.shelterId}` : "";
@@ -279,10 +327,7 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
       return;
     }
     const line = focus.route.line;
-    const bounds = new maplibregl.LngLatBounds(line[0], line[0]);
-    for (const l of lines) if (l.bundleId === focus.bundleId) l.route.line.forEach((p) => bounds.extend(p));
     const still = reducedMotion();
-    map.fitBounds(bounds, { padding: 60, maxZoom: 14, pitch: 55, bearing: -15, duration: still ? 0 : 1200 });
 
     if (!vehicleRef.current) {
       const el = document.createElement("div");
@@ -311,8 +356,26 @@ export default function DispatchMap({ bundles, shelters, focusBundleId, apiUrl, 
   return (
     <div className="br-map" role="region" aria-label="Dispatch map of Delhi hubs, shelters and active routes">
       <div ref={containerRef} className="br-map-canvas" />
+      <ul ref={legendRef} className="br-map-legend" aria-label="Map legend">
+        <li>
+          <span className="br-lamp" data-kind="hub" aria-hidden="true" />
+          Hub
+        </li>
+        <li>
+          <span className="br-lamp" data-kind="shelter" aria-hidden="true" />
+          Shelter
+        </li>
+        <li>
+          <span className="br-lamp" data-kind="shelter" data-short="true" aria-hidden="true" />
+          Shelter running short
+        </li>
+        <li>
+          <span className="br-legend-route" aria-hidden="true" />
+          Active route
+        </li>
+      </ul>
       {note && (
-        <p className="br-map-note" aria-live="polite">
+        <p ref={noteRef} className="br-map-note" aria-live="polite">
           <strong>Rerouted · {note.eta}</strong>
           {note.reason}
         </p>
