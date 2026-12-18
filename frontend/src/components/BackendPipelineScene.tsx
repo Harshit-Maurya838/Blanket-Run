@@ -428,6 +428,7 @@ export function BackendPipelineScene({
     renderer.domElement.style.width = "100%";
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.display = "block";
+    renderer.domElement.style.touchAction = "pan-y";
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1232,21 +1233,30 @@ export function BackendPipelineScene({
         ring.mat.opacity = (1 - phase) * 0.65;
       });
 
-      // Camera preset damping
+      // Camera preset damping (pulls back on narrow mobile viewports)
       const preset = CAM_PRESETS[curFocus];
       const basePos = preset.pos;
       const baseLook = preset.look;
+      const aspectScale =
+        camera.aspect < 1.4
+          ? Math.min(1.85, 1.4 / Math.max(0.6, camera.aspect))
+          : 1;
       if (curFocus === "overview") {
-        const rad = Math.hypot(basePos[0], basePos[2]);
+        const rad = Math.hypot(basePos[0], basePos[2]) * aspectScale;
         const baseAng = Math.atan2(basePos[0], basePos[2]);
         const ang = baseAng + orbitYaw + (reducedMotion ? 0 : pointerX * 0.05);
         _camGoal.set(
           Math.sin(ang) * rad,
-          basePos[1] + (reducedMotion ? 0 : -pointerY * 0.25),
+          basePos[1] * (1 + (aspectScale - 1) * 0.4) +
+            (reducedMotion ? 0 : -pointerY * 0.25),
           Math.cos(ang) * rad,
         );
       } else {
-        _camGoal.set(basePos[0], basePos[1], basePos[2]);
+        _camGoal.set(
+          basePos[0],
+          basePos[1] * (1 + (aspectScale - 1) * 0.2),
+          basePos[2] + (aspectScale - 1) * 1.6,
+        );
       }
       _lookGoal.set(baseLook[0], baseLook[1], baseLook[2]);
 
@@ -1380,7 +1390,7 @@ export function BackendPipelineScene({
               type="button"
               onClick={() => onSelectNode(active ? "overview" : n.id)}
               style={{ opacity: 0, left: 0, top: 0 }}
-              className={`pointer-events-auto absolute inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-semibold shadow-sm transition-colors ${
+              className={`pointer-events-auto absolute inline-flex items-center gap-1 sm:gap-1.5 whitespace-nowrap rounded-lg border px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-semibold shadow-sm transition-colors ${
                 active
                   ? "border-[#0F172A] bg-[#0F172A] text-white"
                   : "border-[rgba(15,23,42,0.12)] bg-white text-[#0F172A] hover:border-[#2563EB]"

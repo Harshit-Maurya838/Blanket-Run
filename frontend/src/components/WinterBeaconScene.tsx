@@ -607,12 +607,16 @@ export function WinterBeaconScene({
       isSoftware = false;
     }
 
-    const width = container.clientWidth || 640;
-    const height = container.clientHeight || 480;
+    let viewW = container.clientWidth || 640;
+    let viewH = container.clientHeight || 480;
     const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(width, height);
+    renderer.setSize(viewW, viewH, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.touchAction = "pan-y";
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -629,7 +633,7 @@ export function WinterBeaconScene({
     scene.environment = envTarget.texture;
     roomEnv.dispose();
 
-    const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 60);
+    const camera = new THREE.PerspectiveCamera(40, viewW / viewH, 0.1, 60);
     camera.position.set(...PRESET_POS.hero);
 
     // Bright Nordic Daylight Studio Lighting (natural soft fill)
@@ -1197,15 +1201,22 @@ export function WinterBeaconScene({
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
 
-    const onResize = () => {
-      if (!container) return;
-      const w = container.clientWidth || 640;
-      const h = container.clientHeight || 480;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener("resize", onResize);
+    let resizeRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        if (!container) return;
+        const nw = container.clientWidth;
+        const nh = container.clientHeight;
+        if (!nw || !nh || (nw === viewW && nh === viewH)) return;
+        viewW = nw;
+        viewH = nh;
+        camera.aspect = nw / nh;
+        camera.updateProjectionMatrix();
+        renderer.setSize(nw, nh, false);
+      });
+    });
+    ro.observe(container);
 
     // Animation loop state
     let rafId = 0;
@@ -1378,14 +1389,19 @@ export function WinterBeaconScene({
         snowGeo.attributes.position.needsUpdate = true;
       }
 
-      // Camera damping with parallax + drag orbit
+      // Camera damping with parallax + drag orbit + responsive aspect pull-back
       const [bx, by, bz] = PRESET_POS[preset];
-      const radius = Math.hypot(bx, bz);
+      const aspectScale =
+        camera.aspect < 1.18
+          ? Math.min(1.65, 1.18 / Math.max(0.6, camera.aspect))
+          : 1;
+      const radius = Math.hypot(bx, bz) * aspectScale;
       const baseAngle = Math.atan2(bx, bz);
       const angle = baseAngle + orbitYaw + (reducedMotion ? 0 : pointerX * 0.08);
       _targetCam.set(
         Math.sin(angle) * radius,
-        by + (reducedMotion ? 0 : -pointerY * 0.18),
+        by * (1 + (aspectScale - 1) * 0.35) +
+          (reducedMotion ? 0 : -pointerY * 0.18),
         Math.cos(angle) * radius,
       );
 
@@ -1430,11 +1446,12 @@ export function WinterBeaconScene({
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
       if (timeoutId) clearTimeout(timeoutId);
+      ro.disconnect();
       dom.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("resize", onResize);
       geometries.forEach((g) => g.dispose());
       materials.forEach((m) => m.dispose());
       textures.forEach((t) => t.dispose());
