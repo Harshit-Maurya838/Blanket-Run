@@ -8,6 +8,7 @@ locals {
     "release-bundle"       = { route = "POST /bundles/{id}/release" }
     "deliver-bundle"       = { route = "POST /bundles/{id}/deliver" }
     "reroute-bundle"       = { route = "POST /bundles/{id}/reroute" }
+    "get-route"            = { route = "GET /bundles/{id}/route" }
     "sweep-expired-claims" = { route = "POST /admin/sweep" }
     "list-shelters"        = { route = "GET /shelters" }
     "shelter-update"       = { route = "POST /shelters/{id}/stock" }
@@ -77,6 +78,21 @@ resource "aws_iam_role_policy" "fn_sns" {
   name     = "${var.project}-${each.key}-sns"
   role     = aws_iam_role.fn[each.key].id
   policy   = data.aws_iam_policy_document.lambda_sns.json
+}
+
+# Only the route Lambda may call Amazon Location Routes (IAM auth, no API key).
+# Action and ARN per the Service Authorization Reference for geo-routes.
+data "aws_iam_policy_document" "route_geo" {
+  statement {
+    actions   = ["geo-routes:CalculateRoutes"]
+    resources = ["arn:aws:geo-routes:${var.region}::provider/default"]
+  }
+}
+
+resource "aws_iam_role_policy" "route_geo" {
+  name   = "${var.project}-get-route-geo"
+  role   = aws_iam_role.fn["get-route"].id
+  policy = data.aws_iam_policy_document.route_geo.json
 }
 
 resource "aws_cloudwatch_log_group" "fn" {
