@@ -1,0 +1,98 @@
+/* DispatchMap: Kohra lamps over the Amazon Location dark basemap. Scoped to .br-map. */
+.br-map {
+  --sodium: #f39a2b;
+  --fog-3: #3c4754;
+  --mist: #e9ecee;
+  --sky: #1b2330;
+  position: relative;
+  height: 420px;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: var(--sky);
+}
+.br-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.br-lamp {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--sky);
+  background-color: var(--sodium);
+  box-shadow: 0 0 10px 3px rgb(243 154 43 / 0.55);
+  cursor: default;
+}
+.br-lamp[data-kind="shelter"] {
+  width: 18px;
+  height: 18px;
+  background-color: var(--mist);
+  box-shadow: 0 0 14px 4px rgb(233 236 238 / 0.35);
+}
+.br-lamp[data-kind="hub"][data-lit="false"] {
+  background-color: var(--fog-3);
+  box-shadow: none;
+}
+.br-lamp[data-short="true"] {
+  background-color: var(--sodium);
+  box-shadow: 0 0 18px 6px rgb(243 154 43 / 0.7);
+  animation: br-flicker 1.6s steps(1, end) infinite;
+}
+@keyframes br-flicker {
+  0%, 100% { opacity: 1; }
+  12% { opacity: 0.35; }
+  18% { opacity: 1; }
+  52% { opacity: 0.55; }
+  58% { opacity: 1; }
+}
+
+.br-vehicle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+.br-vehicle-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background-color: var(--mist);
+  outline: 3px solid var(--sodium);
+}
+.br-vehicle-label {
+  font: 500 11px/1 var(--font-geist-mono), ui-monospace, monospace;
+  color: var(--mist);
+  background-color: rgb(27 35 48 / 0.85);
+  padding: 3px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.br-map-note {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  max-width: 420px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgb(243 154 43 / 0.35);
+  background-color: rgb(27 35 48 / 0.92);
+  color: var(--mist);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.br-map-note strong {
+  color: var(--sodium);
+  font: 600 12px/1.2 var(--font-geist-mono), ui-monospace, monospace;
+  display: block;
+  margin-bottom: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-lamp[data-short="true"] {
+    animation: none;
+  }
+}
