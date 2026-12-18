@@ -118,3 +118,201 @@ body {
     opacity: 1;
   }
 }
+
+/* Homepage world: kohra, sodium lamps in Delhi winter fog */
+.kohra {
+  --sky: #1b2330;
+  --fog-1: #222c38;
+  --fog-2: #2a3440;
+  --fog-3: #3c4754;
+  --fog-4: #5b6570;
+  --sodium: #f39a2b;
+  --mist: #e9ecee;
+  --mist-2: #b4bcc4;
+  --mist-3: #8e98a3; /* faded text: unlit, still >=4.5:1 on sky and far fog */
+  background-color: var(--sky);
+  color: var(--mist);
+  color-scheme: dark;
+}
+
+html:has(.kohra) {
+  background-color: #1b2330;
+  scrollbar-color: #5b6570 #1b2330;
+}
+
+.kohra ::selection {
+  background-color: var(--sodium);
+  color: var(--sky);
+}
+
+.kohra *:focus-visible {
+  outline: 2px solid var(--sodium);
+  outline-offset: 3px;
+}
+
+.kohra-display {
+  font-family: var(--font-display), var(--font-geist-sans), sans-serif;
+  font-variation-settings: "wdth" 80;
+}
+
+.kohra-link {
+  color: var(--mist-2);
+  text-underline-offset: 4px;
+  transition: color 150ms ease;
+}
+.kohra-link:hover {
+  color: var(--mist);
+  text-decoration: underline;
+}
+
+.kohra-button,
+.kohra-button-dark {
+  display: inline-flex;
+  justify-content: center;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+.kohra-button {
+  background-color: var(--sodium);
+  color: var(--sky);
+}
+.kohra-button:hover:not(:disabled) {
+  background-color: #ffad48;
+}
+.kohra-button-dark {
+  background-color: var(--sky);
+  color: var(--mist);
+}
+.kohra-button-dark:hover {
+  background-color: #10161f;
+}
+.kohra .kohra-button-dark:focus-visible {
+  outline-color: var(--sky);
+}
+.kohra-button:active:not(:disabled),
+.kohra-button-dark:active {
+  transform: scale(0.97);
+}
+.kohra-button:disabled {
+  background-color: var(--fog-3);
+  color: var(--mist-2);
+  cursor: progress;
+}
+
+/* Lamp states: unlit fog tint, lit sodium. Ignite fast, dim slowly. */
+.kohra-lamp-cone,
+.kohra-lamp-pool,
+.kohra-lamp-head {
+  transition:
+    fill 1400ms var(--ease-out),
+    opacity 1400ms var(--ease-out);
+}
+.kohra-lamp-cone {
+  fill: var(--sodium);
+  opacity: 0;
+}
+.kohra-lamp-cone[data-lit="true"] {
+  opacity: 1;
+  transition-duration: 260ms;
+}
+.kohra-lamp-pool,
+.kohra-lamp-head {
+  fill: var(--fog-3);
+}
+.kohra-lamp-pool[data-lit="true"],
+.kohra-lamp-head[data-lit="true"] {
+  fill: var(--sodium);
+  transition-duration: 260ms;
+}
+
+.kohra-tag {
+  background-color: var(--fog-3);
+  color: var(--mist);
+  transition:
+    background-color 1400ms var(--ease-out),
+    color 1400ms var(--ease-out);
+}
+.kohra-tag[data-lit="true"] {
+  background-color: var(--sky);
+  color: var(--mist);
+  transition-duration: 260ms;
+}
+
+.kohra-racer {
+  transition: color 1400ms var(--ease-out);
+}
+
+.kohra-outcome {
+  animation: fade-only 300ms var(--ease-out) both;
+}
+
+.kohra-tick {
+  background-color: var(--fog-3);
+  transition: background-color 700ms var(--ease-out);
+}
+.kohra-tick[data-lit="true"] {
+  background-color: var(--sodium);
+}
+
+.kohra-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: var(--fog-3);
+  box-shadow: inset 0 0 0 2px var(--fog-4);
+}
+.kohra-dot[data-lit="true"] {
+  background-color: var(--sodium);
+  box-shadow: none;
+}
+
+/* The road's x: the content edge of the 80rem container (hero road's hub end). */
+.kohra-road {
+  left: 0.5rem;
+}
+@media (min-width: 64rem) {
+  .kohra-road {
+    left: calc(max(0px, 50% - 40rem) + 2rem);
+  }
+}
+
+/* Fog drifts; it never glows. */
+@keyframes kohra-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+.kohra-drift {
+  animation: kohra-drift 90s linear infinite;
+}
+.kohra-drift-slow {
+  animation: kohra-drift 160s linear infinite reverse;
+}
+.kohra-drift-near {
+  animation: kohra-drift 60s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kohra-drift,
+  .kohra-drift-slow,
+  .kohra-drift-near {
+    animation: none;
+  }
+  .kohra-button:active:not(:disabled),
+  .kohra-button-dark:active {
+    transform: none;
+  }
+}
+
+/* Hairline number-roll: places opening and folding */
+@keyframes ui-col-in {
+  from { max-width: 0; opacity: 0; }
+  to { max-width: 1em; opacity: 1; }
+}
+@keyframes ui-col-out {
+  from { max-width: 1em; opacity: 1; }
+  to { max-width: 0; opacity: 0; }
+}

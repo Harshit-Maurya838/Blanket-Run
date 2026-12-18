@@ -1,0 +1,404 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T04:52:57+00:00",
+  "title": "Design System: Blanket Run",
+  "extensions": {
+    "colorMeta": {
+      "sky": {
+        "role": "neutral",
+        "displayName": "Night Slate",
+        "canonical": "#1b2330",
+        "tonalRamp": [
+          "oklch(15% 0.027 260)",
+          "oklch(26% 0.027 260)",
+          "oklch(38% 0.027 260)",
+          "oklch(49% 0.027 260)",
+          "oklch(61% 0.027 260)",
+          "oklch(72% 0.027 260)",
+          "oklch(84% 0.027 260)",
+          "oklch(95% 0.016 260)"
+        ]
+      },
+      "fog-1": {
+        "role": "neutral",
+        "displayName": "Far Fog",
+        "canonical": "#222c38",
+        "tonalRamp": [
+          "oklch(15% 0.026 253)",
+          "oklch(26% 0.026 253)",
+          "oklch(38% 0.026 253)",
+          "oklch(49% 0.026 253)",
+          "oklch(61% 0.026 253)",
+          "oklch(72% 0.026 253)",
+          "oklch(84% 0.026 253)",
+          "oklch(95% 0.016 253)"
+        ]
+      },
+      "fog-2": {
+        "role": "neutral",
+        "displayName": "Mid Fog",
+        "canonical": "#2a3440",
+        "tonalRamp": [
+          "oklch(15% 0.025 253)",
+          "oklch(26% 0.025 253)",
+          "oklch(38% 0.025 253)",
+          "oklch(49% 0.025 253)",
+          "oklch(61% 0.025 253)",
+          "oklch(72% 0.025 253)",
+          "oklch(84% 0.025 253)",
+          "oklch(95% 0.015 253)"
+        ]
+      },
+      "fog-3": {
+        "role": "neutral",
+        "displayName": "Near Fog",
+        "canonical": "#3c4754",
+        "tonalRamp": [
+          "oklch(15% 0.026 253)",
+          "oklch(26% 0.026 253)",
+          "oklch(38% 0.026 253)",
+          "oklch(49% 0.026 253)",
+          "oklch(61% 0.026 253)",
+          "oklch(72% 0.026 253)",
+          "oklch(84% 0.026 253)",
+          "oklch(95% 0.016 253)"
+        ]
+      },
+      "fog-4": {
+        "role": "neutral",
+        "displayName": "Lamp Iron",
+        "canonical": "#5b6570",
+        "tonalRamp": [
+          "oklch(15% 0.021 251)",
+          "oklch(26% 0.021 251)",
+          "oklch(38% 0.021 251)",
+          "oklch(49% 0.021 251)",
+          "oklch(61% 0.021 251)",
+          "oklch(72% 0.021 251)",
+          "oklch(84% 0.021 251)",
+          "oklch(95% 0.013 251)"
+        ]
+      },
+      "sodium": {
+        "role": "primary",
+        "displayName": "Sodium Amber",
+        "canonical": "#f39a2b",
+        "tonalRamp": [
+          "oklch(15% 0.042 66)",
+          "oklch(26% 0.063 66)",
+          "oklch(38% 0.085 66)",
+          "oklch(49% 0.106 66)",
+          "oklch(61% 0.128 66)",
+          "oklch(72% 0.149 66)",
+          "oklch(84% 0.142 66)",
+          "oklch(95% 0.072 66)"
+        ]
+      },
+      "mist": {
+        "role": "neutral",
+        "displayName": "Fog White",
+        "canonical": "#e9ecee",
+        "tonalRamp": [
+          "oklch(15% 0.004 236)",
+          "oklch(26% 0.004 236)",
+          "oklch(38% 0.004 236)",
+          "oklch(49% 0.004 236)",
+          "oklch(61% 0.004 236)",
+          "oklch(72% 0.004 236)",
+          "oklch(84% 0.004 236)",
+          "oklch(95% 0.003 236)"
+        ]
+      },
+      "mist-2": {
+        "role": "neutral",
+        "displayName": "Haze",
+        "canonical": "#b4bcc4",
+        "tonalRamp": [
+          "oklch(15% 0.014 248)",
+          "oklch(26% 0.014 248)",
+          "oklch(38% 0.014 248)",
+          "oklch(49% 0.014 248)",
+          "oklch(61% 0.014 248)",
+          "oklch(72% 0.014 248)",
+          "oklch(84% 0.014 248)",
+          "oklch(95% 0.009 248)"
+        ]
+      },
+      "mist-3": {
+        "role": "neutral",
+        "displayName": "Faded",
+        "canonical": "#8e98a3",
+        "tonalRamp": [
+          "oklch(15% 0.020 251)",
+          "oklch(26% 0.020 251)",
+          "oklch(38% 0.020 251)",
+          "oklch(49% 0.020 251)",
+          "oklch(61% 0.020 251)",
+          "oklch(72% 0.020 251)",
+          "oklch(84% 0.020 251)",
+          "oklch(95% 0.012 251)"
+        ]
+      },
+      "sky-deep": {
+        "role": "neutral",
+        "displayName": "Deep Slate",
+        "canonical": "#10161f",
+        "tonalRamp": [
+          "oklch(15% 0.027 260)",
+          "oklch(26% 0.027 260)",
+          "oklch(38% 0.027 260)",
+          "oklch(49% 0.027 260)",
+          "oklch(61% 0.027 260)",
+          "oklch(72% 0.027 260)",
+          "oklch(84% 0.027 260)",
+          "oklch(95% 0.016 260)"
+        ]
+      },
+      "sodium-bright": {
+        "role": "primary",
+        "displayName": "Bright Sodium",
+        "canonical": "#ffad48",
+        "tonalRamp": [
+          "oklch(15% 0.042 66)",
+          "oklch(26% 0.063 66)",
+          "oklch(38% 0.085 66)",
+          "oklch(49% 0.106 66)",
+          "oklch(61% 0.128 66)",
+          "oklch(72% 0.149 66)",
+          "oklch(84% 0.142 66)",
+          "oklch(95% 0.072 66)"
+        ]
+      },
+      "sodium-ink": {
+        "role": "primary",
+        "displayName": "Sodium Ink",
+        "canonical": "#3a2508",
+        "tonalRamp": [
+          "oklch(15% 0.042 66)",
+          "oklch(26% 0.063 66)",
+          "oklch(38% 0.085 66)",
+          "oklch(49% 0.106 66)",
+          "oklch(61% 0.128 66)",
+          "oklch(72% 0.149 66)",
+          "oklch(84% 0.142 66)",
+          "oklch(95% 0.072 66)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline only; last line in sodium."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section headlines as short declaratives (2.25rem mobile, 3rem from sm; closing band 3-3.75rem)."
+      },
+      "title": {
+        "displayName": "Wordmark",
+        "purpose": "The Blanket Run wordmark."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Section explanations in haze, 44-60ch."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Captions, road labels, racer details, table zones (0.75-0.875rem)."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Status codes, IDs, condition expressions, alert bodies; tabular numerals."
+      }
+    },
+    "shadows": [
+      {
+        "name": "unlit-ring",
+        "value": "inset 0 0 0 2px #5b6570",
+        "purpose": "Outline of an unlit shelter dot; removed when lit. The only shadow in the world."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "All ignite, dim and press transitions."
+      },
+      {
+        "name": "ignite",
+        "value": "260ms",
+        "purpose": "Lamp cone, pool, head and bundle tag lighting up."
+      },
+      {
+        "name": "dim",
+        "value": "1400ms",
+        "purpose": "Lamps and racer text fading after a lease or loss."
+      },
+      {
+        "name": "tick-dim",
+        "value": "700ms",
+        "purpose": "A lease tick going out."
+      },
+      {
+        "name": "outcome-fade",
+        "value": "300ms",
+        "purpose": "Race outcome text fading in."
+      },
+      {
+        "name": "press",
+        "value": "160ms scale(0.97)",
+        "purpose": "Button active state; removed under reduced motion."
+      },
+      {
+        "name": "fog-drift",
+        "value": "60s / 90s / 160s linear infinite",
+        "purpose": "Near, mid and far fog planes; stopped under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "lg",
+        "value": "64rem"
+      }
+    ],
+    "incumbentSystem": {
+      "scope": "/dispatch (BundleBoard.tsx), still live; restyle into Kohra is undecided",
+      "colors": {
+        "bg-canvas": "#f6f6f3",
+        "bg-surface": "#ffffff",
+        "bg-subtle": "#efefe9",
+        "border-hairline": "#e2e2da",
+        "border-strong": "#c8c8be",
+        "ink-primary": "#171714",
+        "ink-secondary": "#5c5c54",
+        "ink-muted": "#7a7a70",
+        "accent-primary": "#d9480f",
+        "accent-primary-hover": "#b83b0a"
+      },
+      "notes": "Geist only; rounded-lg/xl cards and rounded-full pills; green/rose/blue status pills hard-coded in BundleBoard.tsx."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Sodium action: the race control and the nav link to /dispatch.",
+      "html": "<button class=\"ds-btn-primary\">Fire both claims at once</button>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-btn-primary{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;display:inline-flex;justify-content:center;background:var(--sodium);color:var(--sky);padding:14px 24px;font-size:16px;font-weight:600;border:0;border-radius:0;cursor:pointer;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),background-color 150ms ease;} .ds-btn-primary:hover{background:#ffad48;} .ds-btn-primary:focus-visible{outline:2px solid var(--sodium);outline-offset:3px;} .ds-btn-primary:active{transform:scale(0.97);}"
+    },
+    {
+      "name": "Primary Button (disabled, in flight)",
+      "kind": "button",
+      "refersTo": "button-primary-disabled",
+      "description": "Shown while both claims are in flight.",
+      "html": "<button class=\"ds-btn-primary-off\" disabled>Both claims in flight…</button>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-btn-primary-off{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;background:var(--fog-3);color:var(--mist-2);padding:14px 24px;font-size:16px;font-weight:600;border:0;border-radius:0;cursor:progress;}"
+    },
+    {
+      "name": "Dark Button",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "The only action on the amber closing band.",
+      "html": "<div class=\"ds-band\"><a href=\"#\" class=\"ds-btn-dark\">Open dispatch board</a></div>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-band{background:var(--sodium);padding:24px;} .ds-btn-dark{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;display:inline-flex;background:var(--sky);color:var(--mist);padding:16px 28px;font-size:16px;font-weight:600;text-decoration:none;border-radius:0;transition:transform 160ms cubic-bezier(0.23,1,0.32,1),background-color 150ms ease;} .ds-btn-dark:hover{background:#10161f;} .ds-btn-dark:focus-visible{outline:2px solid var(--sky);outline-offset:3px;} .ds-btn-dark:active{transform:scale(0.97);}"
+    },
+    {
+      "name": "Top Navigation",
+      "kind": "nav",
+      "refersTo": "button-primary-compact",
+      "description": "Wordmark left; haze text link and compact sodium button right.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-mark\">Blanket Run</span><nav><a href=\"#\" class=\"ds-link\">How it works</a><a href=\"#\" class=\"ds-btn-sm\">Open dispatch board</a></nav></header>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-nav{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;display:flex;justify-content:space-between;align-items:center;background:var(--sky);color:var(--mist);padding:20px 32px;} .ds-nav nav{display:flex;gap:24px;align-items:center;font-size:14px;} .ds-mark{font-family:'Bricolage Grotesque',Geist,sans-serif;font-variation-settings:'wdth' 80;font-size:20px;font-weight:800;letter-spacing:-0.02em;} .ds-link{color:var(--mist-2);text-decoration:none;text-underline-offset:4px;transition:color 150ms ease;} .ds-link:hover{color:var(--mist);text-decoration:underline;} .ds-btn-sm{background:var(--sodium);color:var(--sky);padding:8px 16px;font-weight:600;text-decoration:none;} .ds-btn-sm:hover{background:#ffad48;} .ds-link:focus-visible,.ds-btn-sm:focus-visible{outline:2px solid var(--sodium);outline-offset:3px;}"
+    },
+    {
+      "name": "Bundle Tag",
+      "kind": "chip",
+      "refersTo": "bundle-tag",
+      "description": "Square label under the lamp; unlit near fog, lit sky on the amber pool.",
+      "html": "<div class=\"ds-row\"><div class=\"ds-tag\"><div class=\"ds-id\">#101</div><div class=\"ds-it\">40 Wool Blankets</div><div class=\"ds-pt\">Hauz Khas Collection Hub</div></div><div class=\"ds-pool\"><div class=\"ds-tag ds-lit\"><div class=\"ds-id\">#101</div><div class=\"ds-it\">40 Wool Blankets</div><div class=\"ds-pt\">Hauz Khas Collection Hub</div></div></div></div>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-row{display:flex;gap:24px;align-items:center;background:var(--sky);padding:24px;} .ds-pool{background:var(--sodium);padding:16px;} .ds-tag{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;background:var(--fog-3);color:var(--mist);padding:8px 12px;text-align:center;transition:background-color 1400ms cubic-bezier(0.23,1,0.32,1);} .ds-tag.ds-lit{background:var(--sky);transition-duration:260ms;} .ds-id{font-family:'Geist Mono',monospace;font-size:13px;font-variant-numeric:tabular-nums;} .ds-it{font-size:14px;font-weight:600;} .ds-pt{font-size:12px;opacity:.8;}"
+    },
+    {
+      "name": "Code Panel",
+      "kind": "card",
+      "refersTo": "code-panel",
+      "description": "Sky block for real system output inside a fog section.",
+      "html": "<div class=\"ds-ground\"><pre class=\"ds-code\"><span>ConditionExpression</span>\nattribute_not_exists(claimedBy)\nAND #status = :available</pre></div>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-ground{background:var(--fog-3);padding:24px;} .ds-code{margin:0;background:var(--sky);color:var(--mist);padding:16px 20px;font-family:'Geist Mono',monospace;font-size:14px;line-height:1.625;border-radius:0;} .ds-code span{color:var(--mist-2);}"
+    },
+    {
+      "name": "Lease Lamps",
+      "kind": "custom",
+      "refersTo": "lease-tick",
+      "description": "45 unbroken ticks, lit sodium for remaining minutes, with a mono 'now' marker.",
+      "html": "<div class=\"ds-lease\"><div class=\"ds-ticks\"><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t\"></span><span class=\"ds-t ds-on\"><b>now</b></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span><span class=\"ds-t ds-on\"></span></div><div class=\"ds-read\"><span>claimed</span><span>31 min left</span><span>45 min</span></div></div>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-lease{background:var(--sky);padding:40px 24px 24px;} .ds-ticks{display:flex;gap:4px;height:96px;align-items:flex-end;} .ds-t{position:relative;flex:1;height:100%;background:var(--fog-3);transition:background-color 700ms cubic-bezier(0.23,1,0.32,1);} .ds-t.ds-on{background:var(--sodium);} .ds-t b{position:absolute;top:-28px;left:50%;transform:translateX(-50%);font:400 12px 'Geist Mono',monospace;color:var(--sodium);} .ds-read{display:flex;justify-content:space-between;margin-top:16px;font:400 14px 'Geist Mono',monospace;font-variant-numeric:tabular-nums;color:var(--mist-2);}"
+    },
+    {
+      "name": "Shelter Stock Row",
+      "kind": "custom",
+      "description": "Lamp dot (lit = stocked, ringed fog = short), name and zone, mono counts.",
+      "html": "<table class=\"ds-tbl\"><tr><td><span class=\"ds-dot ds-on\"></span></td><th>AIIMS Night Shelter<small>South Delhi</small></th><td class=\"ds-n\">42 <i>/ 20</i></td></tr><tr><td><span class=\"ds-dot\"></span></td><th class=\"ds-short\">Yamuna Pushta Rain Basera<small>Central Delhi</small></th><td class=\"ds-n\"><em>6</em> <i>/ 20</i></td></tr></table>",
+      "css": ":host{--sky:#1b2330;--fog-1:#222c38;--fog-2:#2a3440;--fog-3:#3c4754;--fog-4:#5b6570;--sodium:#f39a2b;--mist:#e9ecee;--mist-2:#b4bcc4;--mist-3:#8e98a3;} .ds-tbl{font-family:Geist,-apple-system,BlinkMacSystemFont,sans-serif;width:100%;border-collapse:collapse;background:var(--sky);color:var(--mist);font-size:14px;} .ds-tbl tr{border-top:1px solid var(--fog-3);} .ds-tbl td,.ds-tbl th{padding:16px 12px;text-align:left;} .ds-tbl th{font-weight:600;} .ds-tbl small{display:block;font-size:12px;font-weight:400;color:var(--mist-2);} .ds-short{color:var(--mist-2);} .ds-dot{display:inline-block;width:10px;height:10px;border-radius:999px;background:var(--fog-3);box-shadow:inset 0 0 0 2px var(--fog-4);} .ds-dot.ds-on{background:var(--sodium);box-shadow:none;} .ds-n{text-align:right;font-family:'Geist Mono',monospace;font-variant-numeric:tabular-nums;} .ds-n i{font-style:normal;color:var(--mist-2);} .ds-n em{font-style:normal;color:var(--mist-3);}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Kohra: sodium lamps in Delhi winter fog",
+    "overview": "**Creative North Star: \"Kohra: sodium lamps in Delhi winter fog\"**\n\nA Delhi winter night. Night-slate sky sits over stacked bands of flat fog, and every meaningful thing gets one pool of sodium light. The system is one-bit: a thing is unlit (a fog tint) or lit (sodium amber). A claim lights exactly one lamp, and a lapsed lease or a shelter running short goes dark. Depth comes from flat planes of colour stacked like a theatre set, never from blur, glow or gradient.\n\nDensity is low and the scale is large. A heavy, condensed display face carries short declaratives, quiet Geist body copy explains the mechanism, and real data (status codes, condition expressions, alert text) appears in mono on sky panels. One road line runs down the page from the collection hub to the shelter, and the amber closing band is where it arrives.\n\n**Scope: two live systems.** Kohra is the world of the homepage (`/`) only, scoped under the `.kohra` root class. The `/dispatch` board still runs on the incumbent system: a warm grey ground (#f6f6f3), white surfaces, a burnt-orange accent (#d9480f), Geist only, rounded cards (8–12px) and green/rose/blue status pills. Its tokens are the `:root` custom properties at the top of `src/app/globals.css`, plus hex values hard-coded in `BundleBoard.tsx`. **Unresolved:** whether /dispatch gets restyled into Kohra. Until someone decides, new homepage-style surfaces use Kohra and changes to /dispatch keep its incumbent look. Don't blend the two on one surface.",
+    "keyCharacteristics": [
+      "One-bit state: unlit fog tint or lit sodium. Nothing else carries status.",
+      "Flat, stacked fog planes. No blur, glow or gradient anywhere.",
+      "Square corners. Round shapes appear only as lamp points and road markers.",
+      "One continuous road line organises the page vertically.",
+      "Lamps ignite fast and dim slowly. Fog drifts, and the drift stops under reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The One-Bit Rule",
+        "body": "State is either unlit (a fog tint) or lit (sodium). Kohra has no green, red or blue status colours. Faded text (mist-3) means \"lost\", not a third hue.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sodium Field Rule",
+        "body": "Amber either fills a whole flat region (the lit pool, the closing band) or marks a single lit point. Keep lit points to about three per view. Amber is light, not decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tight Signage Rule",
+        "body": "Display and headline type is always weight 800, `wdth` 80, with negative tracking (-0.02 to -0.035em) and leading at or below 1.0. Never use the display face for body copy.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Road Rule",
+        "body": "One 3px fog-4 line (the road) runs from hub to shelter through the whole page. Don't add a second line, per-section top rules or stepper dots.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Fog Rule",
+        "body": "Fog is drawn as flat colour silhouettes that drift (60s, 90s and 160s linear loops). It never blurs, glows or fades through a gradient. Under prefers-reduced-motion, the drift stops.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** scope Kohra under the `.kohra` root and use its custom properties (`--sky`, `--fog-1`…`--fog-4`, `--sodium`, `--mist`, `--mist-2`, `--mist-3`). Don't hard-code their hex values.",
+      "**Do** show state as lit or unlit: sodium for lit, a fog tint for unlit. Ignite in 260ms and dim in 1400ms, both on ease-out.",
+      "**Do** set headlines in Bricolage Grotesque, weight 800, `wdth` 80, with tight negative tracking.",
+      "**Do** separate sections by changing the ground between fog planes, and keep copy inset clear of the road line.",
+      "**Do** put real system output (status codes, condition expressions, alert text) in mono on sky panels.",
+      "**Do** stop all fog drift and press-scale under prefers-reduced-motion."
+    ],
+    "donts": [
+      "**Don't** add status colours beyond sodium and the fog tints (no green, red or blue) inside Kohra.",
+      "**Don't** blur, glow or gradient the fog, and don't put drop shadows on anything.",
+      "**Don't** round buttons, tags, panels or sections. Round shapes are only for lamp points and road markers.",
+      "**Don't** draw a second road, section-top rules or stepper dots. There is one road.",
+      "**Don't** use mist-3 text on any ground lighter than sky. It falls to 4.3:1 on far fog.",
+      "**Don't** mix Kohra tokens into /dispatch, or /dispatch's warm grey, orange and rounded cards into Kohra, until the restyle decision is made."
+    ]
+  }
+}
