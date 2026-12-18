@@ -4,7 +4,7 @@
 
 ### Winter relief & shelter supply coordinator
 
-*No double-claims. No stale needs. No manual dispatch.*
+*No double-claims. No stale needs. No manual dispatch. Reroutes while the driver is on the road.*
 
 <img src="assets/aws/api-gateway.png" width="48" alt="Amazon API Gateway" title="Amazon API Gateway">&nbsp;&nbsp;
 <img src="assets/aws/lambda.png" width="48" alt="AWS Lambda" title="AWS Lambda">&nbsp;&nbsp;
@@ -50,7 +50,19 @@ During winter cold waves, volunteer groups move blankets, jackets and warm suppl
 </tr>
 <tr>
 <td align="center"><img src="assets/aws/sns.png" width="48" alt="SNS"></td>
-<td><b>Live shortages</b>: shelters update stock via <code>ShelterUpdateLambda</code>. When stock drops below threshold, SNS alerts volunteers who are en route.</td>
+<td><b>Live shortages</b>: shelters update stock via <code>ShelterUpdateLambda</code>. Shortages are detected per item. If no driver already on the road can help, SNS emails the best-matched volunteer.</td>
+</tr>
+<tr>
+<td align="center">🔀</td>
+<td><b>Mid-route reroute</b>: when a shelter runs short of an item, a driver who is already carrying it to a shelter that isn't short gets a <code>rerouteOffer</code> with the reason. The driver accepts or declines; nobody is rerouted automatically. Accepting changes the target in one conditional write. Declining falls back to the SNS match.</td>
+</tr>
+<tr>
+<td align="center">📦</td>
+<td><b>Delivery that counts once</b>: <code>POST /bundles/{id}/deliver</code> is one DynamoDB <code>TransactWriteItems</code>. It marks the bundle <code>DELIVERED</code> and adds its contents to the shelter's stock. Delivering again returns <code>409</code> and adds nothing.</td>
+</tr>
+<tr>
+<td align="center">🗺️</td>
+<td><b>Real road routes</b>: a route Lambda calls Amazon Location <code>CalculateRoutes</code> with its own IAM role and caches the result in DynamoDB.</td>
 </tr>
 <tr>
 <td align="center">🧠</td>
@@ -64,7 +76,10 @@ During winter cold waves, volunteer groups move blankets, jackets and warm suppl
 flowchart LR
     UI["🖥️ Next.js Dashboard<br/>Volunteers & Shelters"] --> APIGW["API Gateway"]
     APIGW --> CLAIM["λ Atomic Claim & CRUD"]
-    APIGW --> SHELTER["λ Shelter Stock Updates"]
+    APIGW --> SHELTER["λ Shelter Stock Updates<br/>& Reroute Offers"]
+    APIGW --> ROUTE["λ Route"]
+    ROUTE --> LOC["🗺️ Amazon Location<br/>CalculateRoutes"]
+    ROUTE --> DDB
     CLAIM --> DDB[("DynamoDB<br/>conditional writes")]
     SHELTER --> DDB
     EB["⏰ EventBridge<br/>every 5 min"] --> SWEEP["λ Lease Expiry &<br/>Shortage Engine"]
@@ -75,7 +90,7 @@ flowchart LR
     classDef aws fill:#FF9900,stroke:#232F3E,color:#232F3E,font-weight:bold
     classDef app fill:#232F3E,stroke:#FF9900,color:#fff
     classDef mem fill:#7B61FF,stroke:#232F3E,color:#fff
-    class APIGW,CLAIM,SHELTER,DDB,EB,SWEEP,SNS aws
+    class APIGW,CLAIM,SHELTER,ROUTE,LOC,DDB,EB,SWEEP,SNS aws
     class UI app
     class REMORA mem
 ```
@@ -110,6 +125,9 @@ sequenceDiagram
 | <img src="assets/aws/dynamodb.png" width="20"> **Database & locking** | Amazon DynamoDB (`ConditionExpression` atomic locks) |
 | <img src="assets/aws/eventbridge.png" width="20"> **Scheduling** | Amazon EventBridge |
 | <img src="assets/aws/sns.png" width="20"> **Alerts** | Amazon SNS |
+| 🗺️ **Routes & maps** | Amazon Location Service (Routes API from Lambda; Maps API with a referer-restricted browser key), MapLibre GL |
+| 🌐 **Hosting** | AWS Amplify Hosting (manual deploy of a static export) |
+| 🏗️ **IaC** | Terraform, state in Amazon S3 |
 | 🧠 **Memory** | Remora (`@ai-remora/sdk`, using `ingest()` and `context()`) |
 | 🖥️ **Frontend** | Next.js, TypeScript, Tailwind CSS |
 
@@ -117,7 +135,25 @@ sequenceDiagram
 
 - **📦 Live Bundle Claim Board.** Bundle cards with live status (`AVAILABLE`, `LOCKED · 44m left`, `DELIVERED`) and a **Simulate 2-Tab Race** demo.
 - **🏠 Shelter Stock & Shortage Monitor.** A live inventory table (blankets, jackets, kids' wear) with a **Trigger Mid-Route Shortage** button.
+- **🚚 Deliver and reroute.** A destination picker at pickup, a **Deliver** button, and a reroute offer showing old shelter → new shelter, the item and the reason, with **Accept** / **Decline**.
+- **🙋 Availability.** Check-ins carry an explicit `available` true/false, and matching never picks an unavailable volunteer.
 - **🤖 Dispatch Agent + Remora Memory Panel.** Natural check-ins (*"Got a car today, covering South Delhi after 7 PM"*), personalized SNS alerts, and a Q&A box (*"Where am I needed most right now?"*).
+
+## ✅ Verified on the live API (Dec 18, 2026)
+
+Run against the deployed API in `ap-southeast-2` after `POST /admin/reset`:
+
+| Check | Result |
+|---|---|
+| 20 parallel claims on bundle 101 | 1× `200`, 19× `409` |
+| Harshit claims 101 for Kashmere Gate Shelter #4, confirms pickup | `200`, `200` (`PICKED_UP`, target `s3`) |
+| Yamuna Pushta blankets set to 6 | `200`, new shortage `blankets`, reroute offer on 101: s3 → s2 |
+| Accept the offer | `200`, target now `s2`, offer cleared |
+| Deliver to Yamuna Pushta | `200`, blankets **6 → 46** |
+| Deliver again | `409 WRONG_STATUS`, blankets stay **46** |
+| Decline an offer (fresh run) | `200`, target stays `s3`, offer cleared, SNS publish succeeded for the matched volunteer |
+| Accept after declining | `409 NO_OFFER` |
+| Route 101 → s3 (real road route) | `200`, 467 points, 15.0 km, 26 min; second call `cached: true` |
 
 ## 👥 Team split
 
@@ -128,11 +164,12 @@ sequenceDiagram
 
 ## 🚀 Getting started
 
-### 1. Build backend Lambdas
+### 1. Build and test backend Lambdas
 ```bash
 cd backend
 npm install
-npm run build
+npm test        # node:test suite against an in-memory DynamoDB fake
+npm run build   # get-route also bundles @aws-sdk/client-geo-routes; the rest keep the AWS SDK external
 ```
 
 ### 2. Deploy AWS infrastructure (Terraform)
@@ -154,6 +191,7 @@ TABLE_NAME=BlanketRun AWS_REGION=ap-southeast-2 npm run seed
 cd ../frontend
 npm install
 echo "NEXT_PUBLIC_API_URL=<api_url>" > .env.local   # or skip this for local mock mode
+echo "NEXT_PUBLIC_LOCATION_API_KEY=<key>" >> .env.local   # optional: the map. Key command in docs/MAP-SPIKE.md
 npm run dev
 ```
 Open `http://localhost:3000` (landing page + interactive isometric lock cutaway) and `http://localhost:3000/dispatch` (live dispatch manifest, 2-tab race simulator, shelter stock monitor, and Remora dispatch).
@@ -169,6 +207,10 @@ API_URL=<api_url> BUNDLE_ID=101 npm run test:race
 ```bash
 frontend/scripts/deploy.sh   # static export → Amplify manual deploy, prints the live URL
 ```
+
+## 🤖 AI coding tools we used
+
+<!-- Harshit: list the AI coding tools here. -->
 
 ---
 

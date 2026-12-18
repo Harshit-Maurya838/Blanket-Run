@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
     "dev": "next dev",
+    "prebuild": "cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -11,6 +13,7 @@
   "dependencies": {
     "@gsap/react": "^2.1.2",
     "gsap": "^3.15.1",
+    "maplibre-gl": "^6.22.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
