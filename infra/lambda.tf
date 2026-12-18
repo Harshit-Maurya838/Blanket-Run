@@ -9,6 +9,9 @@ locals {
     "sweep-expired-claims" = { route = "POST /admin/sweep" }
     "list-shelters"        = { route = "GET /shelters" }
     "shelter-update"       = { route = "POST /shelters/{id}/stock" }
+    "volunteer-checkin"    = { route = "POST /checkins" }
+    "ask-dispatch"         = { route = "POST /ask" }
+    "admin-reset"          = { route = "POST /admin/reset" }
   }
 }
 
@@ -60,6 +63,20 @@ resource "aws_iam_role_policy" "fn_ddb" {
   policy   = data.aws_iam_policy_document.lambda_ddb.json
 }
 
+data "aws_iam_policy_document" "lambda_sns" {
+  statement {
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.alerts.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "fn_sns" {
+  for_each = local.functions
+  name     = "${var.project}-${each.key}-sns"
+  role     = aws_iam_role.fn[each.key].id
+  policy   = data.aws_iam_policy_document.lambda_sns.json
+}
+
 resource "aws_cloudwatch_log_group" "fn" {
   for_each          = local.functions
   name              = "/aws/lambda/${var.project}-${each.key}"
@@ -80,8 +97,10 @@ resource "aws_lambda_function" "fn" {
 
   environment {
     variables = {
-      TABLE_NAME    = aws_dynamodb_table.main.name
-      LEASE_MINUTES = var.lease_minutes
+      TABLE_NAME     = aws_dynamodb_table.main.name
+      LEASE_MINUTES  = var.lease_minutes
+      SNS_TOPIC_ARN  = aws_sns_topic.alerts.arn
+      REMORA_API_KEY = var.remora_api_key
     }
   }
 

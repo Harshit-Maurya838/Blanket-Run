@@ -3,17 +3,27 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  askDispatch,
   claimBundle,
   confirmPickup,
   isLiveApi,
   listBundles,
   listShelters,
   releaseBundle,
+  resetDemo,
+  submitCheckin,
   triggerSweep,
   updateShelterStock,
 } from "@/lib/api";
 import { VOLUNTEERS } from "@/lib/mock-data";
-import type { Bundle, BundleStatus, Shelter } from "@/lib/types";
+import type {
+  AskDispatchResponse,
+  Bundle,
+  BundleStatus,
+  CheckinEntry,
+  DispatchAlert,
+  Shelter,
+} from "@/lib/types";
 
 const STORAGE_KEY = "blanket_run_volunteer_id";
 
@@ -145,8 +155,26 @@ export function BundleBoard() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sweeping, setSweeping] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [racing, setRacing] = useState(false);
+  const [raceBundleId, setRaceBundleId] = useState<string>("");
+  const [raceResult, setRaceResult] = useState<{
+    bundleId: string;
+    attempts: Array<{ volunteerId: string; status: number; detail: string }>;
+  } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyShelterId, setBusyShelterId] = useState<string | null>(null);
+  const [checkinNote, setCheckinNote] = useState("");
+  const [submittingCheckin, setSubmittingCheckin] = useState(false);
+  const [checkins, setCheckins] = useState<CheckinEntry[]>([]);
+  const [askQuestion, setAskQuestion] = useState(
+    "Where am I needed most right now?",
+  );
+  const [asking, setAsking] = useState(false);
+  const [askResult, setAskResult] = useState<AskDispatchResponse | null>(null);
+  const [dispatchLog, setDispatchLog] = useState<
+    Array<DispatchAlert & { shelterName: string; timestamp: number }>
+  >([]);
   const [volunteerId, setVolunteerId] = useState<string>("harshit");
   const [zoneFilter, setZoneFilter] = useState<string>("All");
   const [now, setNow] = useState<number>(0);
@@ -347,13 +375,137 @@ export function BundleBoard() {
       setShelters((prev) =>
         prev.map((s) => (s.id === shelter.id ? res.data!.shelter : s)),
       );
+      const alert = res.data.dispatchAlert;
+      if (alert) {
+        setDispatchLog((prev) => [
+          {
+            ...alert,
+            shelterName: shelter.name,
+            timestamp: res.data!.serverTime,
+          },
+          ...prev,
+        ]);
+      }
       pushNotice(
         "conflict",
         `Shortage triggered at ${shelter.name}`,
-        `Blankets dropped to ${targetBlankets} (threshold ${shelter.threshold.blankets}).`,
-        "Threshold crossed",
+        alert
+          ? `Matched ${alert.volunteerName} (${alert.vehicle}). ${alert.snsPublished ? "SNS alert sent." : "SNS ready when deployed."}`
+          : `Blankets dropped to ${targetBlankets} (threshold ${shelter.threshold.blankets}).`,
+        alert?.snsPublished ? "SNS Published" : "Threshold crossed",
       );
     }
+  };
+
+  const handleCheckinSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const note = checkinNote.trim();
+    if (!note) return;
+
+    setSubmittingCheckin(true);
+    const res = await submitCheckin(volunteerId, note);
+    setSubmittingCheckin(false);
+
+    if (res.ok && res.data) {
+      setCheckinNote("");
+      setCheckins((prev) => [res.data!, ...prev].slice(0, 5));
+      pushNotice(
+        "success",
+        `Check-in saved for ${volunteerName(volunteerId)}`,
+        res.data.remoraIngested
+          ? "Ingested into Remora volunteer memory."
+          : "Stored in DynamoDB volunteer record.",
+        res.data.remoraIngested ? "Remora Sync" : "200 OK",
+      );
+    } else {
+      pushNotice("conflict", "Check-in failed", res.error ?? "Try again.");
+    }
+  };
+
+  const handleAskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = askQuestion.trim();
+    if (!q) return;
+
+    setAsking(true);
+    const res = await askDispatch(volunteerId, q);
+    setAsking(false);
+
+    if (res.ok && res.data) {
+      setAskResult(res.data);
+    } else {
+      pushNotice("conflict", "Dispatch query failed", res.error ?? "Try again.");
+    }
+  };
+
+  const handleResetDemo = async () => {
+    setResetting(true);
+    const res = await resetDemo();
+    setResetting(false);
+
+    if (res.ok) {
+      setDispatchLog([]);
+      setAskResult(null);
+      setRaceResult(null);
+      await refresh();
+      pushNotice(
+        "info",
+        "Demo data reset",
+        "All 8 bundles and 4 shelters restored to their starting state.",
+        "200 OK",
+      );
+    } else {
+      pushNotice(
+        "conflict",
+        "Reset failed",
+        res.error ?? "Unable to reset demo data.",
+      );
+    }
+  };
+
+  const handleSimulateRace = async () => {
+    const available = bundles.filter((b) => b.status === "AVAILABLE");
+    const targetId =
+      raceBundleId && available.some((b) => b.id === raceBundleId)
+        ? raceBundleId
+        : available[0]?.id;
+
+    if (!targetId) {
+      pushNotice(
+        "conflict",
+        "No available bundle to race",
+        "Click Reset demo to restore available bundles first.",
+      );
+      return;
+    }
+
+    setRacing(true);
+    const [r1, r2] = await Promise.all([
+      claimBundle(targetId, "harshit"),
+      claimBundle(targetId, "prasanna"),
+    ]);
+    setRacing(false);
+
+    setRaceResult({
+      bundleId: targetId,
+      attempts: [
+        {
+          volunteerId: "harshit",
+          status: r1.status,
+          detail: r1.ok
+            ? "Won lock (45m lease)"
+            : (r1.error ?? "Rejected by DynamoDB condition"),
+        },
+        {
+          volunteerId: "prasanna",
+          status: r2.status,
+          detail: r2.ok
+            ? "Won lock (45m lease)"
+            : (r2.error ?? "Rejected by DynamoDB condition"),
+        },
+      ],
+    });
+    await refresh();
   };
 
   const handleRestock = async (shelter: Shelter) => {
@@ -488,6 +640,15 @@ export function BundleBoard() {
               <RefreshIcon spinning={refreshing} />
               Sync
             </button>
+
+            <button
+              type="button"
+              onClick={() => void handleResetDemo()}
+              disabled={resetting}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-lg border border-[#e2e2da] bg-white px-3 py-1.5 text-xs font-medium text-[#5c5c54] hover:border-[#c8c8be] hover:text-[#171714] disabled:opacity-50"
+            >
+              {resetting ? "Resetting..." : "Reset demo"}
+            </button>
           </div>
         </div>
       </header>
@@ -573,6 +734,91 @@ export function BundleBoard() {
             })}
           </div>
         </div>
+
+        {/* Simulate 2-Tab Race Panel */}
+        <section className="mb-6 rounded-xl border border-[#e2e2da] bg-white p-4 sm:p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-sm font-semibold text-[#171714]">
+                Simulate 2-tab claim race
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5c5c54]">
+                Fires two parallel{" "}
+                <code className="rounded bg-[#efefe9] px-1 py-0.5 font-mono text-[11px]">
+                  POST /claim
+                </code>{" "}
+                requests (Harshit vs Prasanna) at the same millisecond.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Bundle for race simulation"
+                value={
+                  raceBundleId ||
+                  bundles.find((b) => b.status === "AVAILABLE")?.id ||
+                  ""
+                }
+                onChange={(e) => setRaceBundleId(e.target.value)}
+                className="rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-2.5 py-1.5 font-mono text-xs text-[#171714]"
+              >
+                {bundles
+                  .filter((b) => b.status === "AVAILABLE")
+                  .map((b) => (
+                    <option key={b.id} value={b.id}>
+                      #{b.id} ({b.items})
+                    </option>
+                  ))}
+              </select>
+
+              <button
+                type="button"
+                disabled={
+                  racing || !bundles.some((b) => b.status === "AVAILABLE")
+                }
+                onClick={() => void handleSimulateRace()}
+                className="btn-tactile rounded-lg bg-[#d9480f] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#b83b0a] disabled:opacity-50"
+              >
+                {racing ? "Racing..." : "Fire 2 parallel claims"}
+              </button>
+            </div>
+          </div>
+
+          {raceResult && (
+            <div className="mt-4 grid gap-3 border-t border-[#e2e2da] pt-4 sm:grid-cols-2">
+              {raceResult.attempts.map((a) => {
+                const won = a.status === 200;
+                return (
+                  <div
+                    key={a.volunteerId}
+                    className={`rounded-lg border p-3 ${
+                      won
+                        ? "border-[#bfe0ce] bg-[#eaf5ef]"
+                        : "border-[#f3b7c2] bg-[#fff1f3]"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-[#171714]">
+                        Tab {a.volunteerId === "harshit" ? "1" : "2"}:{" "}
+                        {volunteerName(a.volunteerId)} on #{raceResult.bundleId}
+                      </span>
+                      <span
+                        className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold ${
+                          won
+                            ? "bg-[#1b6b45] text-white"
+                            : "bg-[#be123c] text-white"
+                        }`}
+                      >
+                        {a.status} {won ? "OK" : "Conflict"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#5c5c54]">{a.detail}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
 
         {/* Manifest Table (Desktop) & Rows (Mobile) */}
         <div className="overflow-hidden rounded-xl border border-[#e2e2da] bg-white">
@@ -885,6 +1131,157 @@ export function BundleBoard() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+
+        {/* Remora Memory & Dispatch Agent */}
+        <section className="mt-10 grid gap-6 lg:grid-cols-12">
+          {/* Volunteer Check-in + Ask Dispatch */}
+          <div className="space-y-6 lg:col-span-7">
+            <div className="rounded-xl border border-[#e2e2da] bg-white p-5">
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-[#171714]">
+                Volunteer check-in
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5c5c54]">
+                Share your vehicle, zone, or availability so shortage dispatch
+                matches the right person.
+              </p>
+
+              <form
+                onSubmit={(e) => void handleCheckinSubmit(e)}
+                className="mt-3 flex flex-col gap-2 sm:flex-row"
+              >
+                <input
+                  type="text"
+                  value={checkinNote}
+                  onChange={(e) => setCheckinNote(e.target.value)}
+                  placeholder="Got a car today, covering South Delhi after 7 PM"
+                  className="flex-1 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-3 py-2 text-sm text-[#171714] placeholder:text-[#7a7a70] focus:border-[#d9480f] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={submittingCheckin || !checkinNote.trim()}
+                  className="btn-tactile rounded-lg bg-[#171714] px-4 py-2 text-xs font-medium text-white hover:bg-[#2c2c26] disabled:opacity-50"
+                >
+                  {submittingCheckin ? "Saving..." : "Save check-in"}
+                </button>
+              </form>
+
+              {checkins.length > 0 && (
+                <ul className="mt-4 divide-y divide-[#e2e2da] border-t border-[#e2e2da]">
+                  {checkins.map((entry, idx) => (
+                    <li
+                      key={`${entry.volunteerId}-${entry.serverTime}-${idx}`}
+                      className="flex items-start justify-between gap-3 py-2.5 text-xs"
+                    >
+                      <div>
+                        <span className="font-medium text-[#171714]">
+                          {volunteerName(entry.volunteerId)}:
+                        </span>{" "}
+                        <span className="text-[#5c5c54]">{entry.note}</span>
+                      </div>
+                      <span className="shrink-0 rounded border border-[#e2e2da] bg-[#efefe9] px-1.5 py-0.5 font-mono text-[11px] text-[#5c5c54]">
+                        {entry.remoraIngested ? "Remora" : "Stored"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-[#e2e2da] bg-white p-5">
+              <h2 className="text-base font-semibold tracking-[-0.01em] text-[#171714]">
+                Ask dispatch
+              </h2>
+              <p className="mt-0.5 text-xs text-[#5c5c54]">
+                Ranks shelters by shortfall and your check-in context.
+              </p>
+
+              <form
+                onSubmit={(e) => void handleAskSubmit(e)}
+                className="mt-3 flex flex-col gap-2 sm:flex-row"
+              >
+                <input
+                  type="text"
+                  value={askQuestion}
+                  onChange={(e) => setAskQuestion(e.target.value)}
+                  className="flex-1 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-3 py-2 text-sm text-[#171714] focus:border-[#d9480f] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={asking}
+                  className="btn-tactile rounded-lg bg-[#d9480f] px-4 py-2 text-xs font-medium text-white hover:bg-[#b83b0a] disabled:opacity-50"
+                >
+                  {asking ? "Checking..." : "Ask dispatch"}
+                </button>
+              </form>
+
+              {askResult && (
+                <div className="mt-4 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] p-3.5">
+                  <p className="text-sm font-medium text-[#171714]">
+                    {askResult.recommendation}
+                  </p>
+                  {askResult.remoraContext && (
+                    <p className="mt-1.5 text-xs text-[#5c5c54]">
+                      Context used: {askResult.remoraContext}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Dispatch Alert Log */}
+          <div className="rounded-xl border border-[#e2e2da] bg-white p-5 lg:col-span-5">
+            <h2 className="text-base font-semibold tracking-[-0.01em] text-[#171714]">
+              Shortage dispatch log
+            </h2>
+            <p className="mt-0.5 text-xs text-[#5c5c54]">
+              Shows who was matched and alerted via Amazon SNS when a shelter
+              crossed below threshold.
+            </p>
+
+            {dispatchLog.length === 0 ? (
+              <div className="mt-4 rounded-lg border border-dashed border-[#e2e2da] bg-[#f6f6f3]/60 px-4 py-8 text-center text-xs text-[#5c5c54]">
+                No shortage alerts triggered yet. Click{" "}
+                <strong className="font-medium text-[#171714]">
+                  Trigger shortage
+                </strong>{" "}
+                on any shelter above to run matching and dispatch.
+              </div>
+            ) : (
+              <ul className="mt-4 space-y-3">
+                {dispatchLog.map((entry, idx) => (
+                  <li
+                    key={`${entry.volunteerId}-${entry.timestamp}-${idx}`}
+                    className="rounded-lg border border-[#e2e2da] bg-[#f6f6f3] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-semibold text-[#171714]">
+                        {entry.shelterName}
+                      </span>
+                      <span
+                        className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium ${
+                          entry.snsPublished
+                            ? "border-[#bfe0ce] bg-[#eaf5ef] text-[#145335]"
+                            : "border-[#e2e2da] bg-white text-[#5c5c54]"
+                        }`}
+                      >
+                        {entry.snsPublished ? "SNS Sent" : "Simulated"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-[#171714]">
+                      Matched{" "}
+                      <span className="font-semibold">
+                        {entry.volunteerName}
+                      </span>{" "}
+                      ({entry.vehicle})
+                    </p>
+                    <p className="mt-1 text-xs text-[#5c5c54]">{entry.reason}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
       </main>

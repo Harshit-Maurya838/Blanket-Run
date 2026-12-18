@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // True isometric projection: screen X ~ (x - y), screen Y ~ 0.5*(x + y) - z
 const COS = 0.894;
@@ -41,21 +41,18 @@ function IsoBox({
   right,
   stroke = "#354d46",
 }: BoxProps) {
-  // Right face (x = x + dx)
   const rightFace = pts([
     iso(x + dx, y, z + dz),
     iso(x + dx, y + dy, z + dz),
     iso(x + dx, y + dy, z),
     iso(x + dx, y, z),
   ]);
-  // Left face (y = y + dy)
   const leftFace = pts([
     iso(x, y + dy, z + dz),
     iso(x + dx, y + dy, z + dz),
     iso(x + dx, y + dy, z),
     iso(x, y + dy, z),
   ]);
-  // Top face (z = z + dz)
   const topFace = pts([
     iso(x, y, z + dz),
     iso(x + dx, y, z + dz),
@@ -90,19 +87,53 @@ function IsoBox({
   );
 }
 
+// Cycle: 0->1 over 3.2s, hold 1.0s at expired, reset to 0 and hold 0.6s locked
+const SWEEP_MS = 3200;
+const EXPIRED_HOLD_MS = 1000;
+const LOCKED_HOLD_MS = 600;
+const CYCLE_MS = LOCKED_HOLD_MS + SWEEP_MS + EXPIRED_HOLD_MS;
+
 export function IsometricClaimMechanism() {
-  // Normalized lease progress [0, 1] -> 0m to 45m
   const [progress, setProgress] = useState(0.35);
+  const [playing, setPlaying] = useState(true);
+  const startRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!playing) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let rafId = 0;
+    startRef.current = null;
+
+    const step = (ts: number) => {
+      if (startRef.current === null) {
+        startRef.current = ts - LOCKED_HOLD_MS;
+      }
+      const elapsed = (ts - startRef.current) % CYCLE_MS;
+      if (elapsed < LOCKED_HOLD_MS) {
+        setProgress(0);
+      } else if (elapsed < LOCKED_HOLD_MS + SWEEP_MS) {
+        setProgress((elapsed - LOCKED_HOLD_MS) / SWEEP_MS);
+      } else {
+        setProgress(1);
+      }
+      rafId = requestAnimationFrame(step);
+    };
+
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [playing]);
 
   const minutes = Math.round(progress * 45);
   const isExpired = minutes >= 45;
 
-  // Bolt travel: seated inside crate (offset = 0) while locked, retracts (-26) when expired
-  const boltOffset = isExpired ? -26 : 0;
-  // Needle travels along the printed scale from x = 58 to x = 198
+  // Smooth bolt retraction right at expiry (43m -> 45m)
+  const retractFactor = Math.min(1, Math.max(0, (progress - 0.94) / 0.06));
+  const boltOffset = -26 * retractFactor;
+  const gateHeight = 26 - 20 * retractFactor;
+
   const needleX = 58 + progress * 140;
 
-  // Scale ticks along the front deck (y = 148..158, z = 19)
   const ticks = Array.from({ length: 10 }, (_, i) => {
     const tx = 58 + (i / 9) * 140;
     const isMajor = i % 3 === 0;
@@ -111,7 +142,6 @@ export function IsometricClaimMechanism() {
     return { p1, p2, isMajor, label: isMajor ? `${i * 5}m` : null, tx };
   });
 
-  // Needle line
   const needleBase = iso(needleX, 134, 21);
   const needleTip = iso(needleX, 149, 21);
 
@@ -128,7 +158,9 @@ export function IsometricClaimMechanism() {
               : "border-[#f4d4a6] bg-[#fef3e2] text-[#8a3c06]"
           }`}
         >
-          {isExpired ? "EXPIRED -> AVAILABLE" : `LOCKED (${45 - minutes}m left)`}
+          {isExpired
+            ? "EXPIRED -> AVAILABLE"
+            : `LOCKED (${45 - minutes}m left)`}
         </span>
       </div>
 
@@ -152,7 +184,6 @@ export function IsometricClaimMechanism() {
 
           {/* Left: Lock Housing (DynamoDB ConditionExpression) */}
           <IsoBox x={42} y={44} z={20} dx={44} dy={56} dz={28} top="#e0e6d2" left="#9daa94" right="#73877a" />
-          {/* Lock Housing Cap */}
           <IsoBox x={48} y={50} z={48} dx={32} dy={44} dz={5} top="#7b9380" left="#53695d" right="#354c42" />
 
           {/* Sliding Lock Bolt (engages into Bundle #101 crate when locked) */}
@@ -170,7 +201,6 @@ export function IsometricClaimMechanism() {
 
           {/* Center-Right: Bundle #101 Supply Crate */}
           <IsoBox x={118} y={42} z={20} dx={62} dy={60} dz={34} top="#edca86" left="#c18b59" right="#8d6a4a" />
-          {/* Crate Straps */}
           <IsoBox x={132} y={41} z={20} dx={8} dy={62} dz={35} top="#d9480f" left="#b83b0a" right="#8a2c07" />
           <IsoBox x={158} y={41} z={20} dx={8} dy={62} dz={35} top="#d9480f" left="#b83b0a" right="#8a2c07" />
 
@@ -181,7 +211,7 @@ export function IsometricClaimMechanism() {
             z={20}
             dx={10}
             dy={36}
-            dz={isExpired ? 6 : 26}
+            dz={gateHeight}
             top={isExpired ? "#bfe0ce" : "#f3b7c2"}
             left={isExpired ? "#1b6b45" : "#be123c"}
             right={isExpired ? "#145335" : "#881337"}
@@ -190,7 +220,6 @@ export function IsometricClaimMechanism() {
           {/* Front: Isometric 0-45m Lease Scale Plate */}
           <IsoBox x={46} y={136} z={20} dx={164} dy={22} dz={2} top="#e0e6d2" left="#9daa94" right="#73877a" />
 
-          {/* Scale Ticks */}
           {ticks.map((t, idx) => (
             <g key={idx}>
               <line
@@ -237,15 +266,24 @@ export function IsometricClaimMechanism() {
         </svg>
       </div>
 
-      {/* Single Working Control Tied to Physical Quantity */}
+      {/* Control Bar */}
       <div className="border-t border-[#e2e2da] bg-white px-4 py-3">
-        <div className="flex items-center justify-between gap-4">
-          <label
-            htmlFor="lease-slider"
-            className="text-xs font-medium text-[#171714]"
-          >
-            Simulate elapsed lease
-          </label>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPlaying((p) => !p)}
+              className="btn-tactile rounded-md border border-[#e2e2da] bg-[#f6f6f3] px-2 py-0.5 text-[11px] font-medium text-[#171714] hover:border-[#c8c8be]"
+            >
+              {playing ? "Pause" : "Play"}
+            </button>
+            <label
+              htmlFor="lease-slider"
+              className="text-xs font-medium text-[#171714]"
+            >
+              Elapsed lease
+            </label>
+          </div>
           <span className="font-mono text-xs tabular-nums text-[#5c5c54]">
             {minutes}m / 45m · 2nd claim:{" "}
             <strong className={isExpired ? "text-[#145335]" : "text-[#881337]"}>
@@ -260,7 +298,10 @@ export function IsometricClaimMechanism() {
           max={1}
           step={0.01}
           value={progress}
-          onChange={(e) => setProgress(Number(e.target.value))}
+          onChange={(e) => {
+            setPlaying(false);
+            setProgress(Number(e.target.value));
+          }}
           className="mt-2 h-1.5 w-full cursor-pointer accent-[#d9480f]"
         />
       </div>

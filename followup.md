@@ -84,3 +84,75 @@ curl -s -X POST <api_url>/shelters/s1/stock \
   -H "content-type: application/json" \
   -d '{"blankets": 5}'
 ```
+
+---
+
+## Phase 3: Deploy Shortage Alerts (SNS) & Remora Dispatch
+
+### 1. Set SNS emails & Remora API key in `infra/terraform.tfvars` (gitignored)
+Create `infra/terraform.tfvars` (never commit this file):
+```hcl
+alert_emails   = ["your-email@example.com", "teammate@example.com"]
+remora_api_key = "rl_live_..." # optional; falls back to DynamoDB matching if omitted
+lease_minutes  = "2"           # optional shortcut for the demo
+```
+
+### 2. Rebuild `backend/` & apply Terraform
+New handlers added: `volunteer-checkin` (`POST /checkins`), `ask-dispatch` (`POST /ask`), plus SNS + Remora matching inside `shelter-update`.
+
+```bash
+git pull
+cd backend && npm install && npm run build
+cd ../infra && terraform plan && terraform apply
+```
+
+### 3. Confirm SNS email subscriptions
+Check the inboxes listed in `alert_emails` and click **Confirm subscription** on the AWS SNS email.
+
+### 4. Verify Phase 3 Endpoints
+```bash
+# Volunteer check-in (ingests into Remora + DynamoDB)
+curl -s -X POST <api_url>/checkins \
+  -H "content-type: application/json" \
+  -d '{"volunteerId":"harshit","note":"Got a car today, covering South Delhi after 7 PM"}'
+
+# Trigger a shortage -> matches volunteer and sends SNS email
+curl -s -X POST <api_url>/shelters/s1/stock \
+  -H "content-type: application/json" \
+  -d '{"blankets": 4}'
+
+# Ask dispatch
+curl -s -X POST <api_url>/ask \
+  -H "content-type: application/json" \
+  -d '{"volunteerId":"harshit","question":"Where am I needed most?"}'
+```
+
+---
+
+## Phase 4: Deploy Demo Reset & Amplify Hosting
+
+### 1. Rebuild `backend/` & apply Terraform
+New handler added: `admin-reset` (`POST /admin/reset`), plus optional Amplify Hosting in `infra/amplify.tf`.
+
+```bash
+git pull
+cd backend && npm run build
+cd ../infra && terraform plan && terraform apply
+```
+
+*(Optional — only if deploying the frontend to AWS Amplify via Terraform: add `github_repo = "https://github.com/<owner>/<repo>"` and `github_token = "ghp_..."` to `infra/terraform.tfvars`, then run `terraform apply` and share `amplify_url`.)*
+
+### 2. Verify Reset Endpoint
+```bash
+curl -s -X POST <api_url>/admin/reset
+```
+Expected: `{"ok":true,"bundlesCount":8,"sheltersCount":4,"volunteersCount":3,...}`
+
+---
+
+## Phase 5: Final Submission (Dec 20)
+
+- [ ] **Freeze prod** before recording the demo video (don't run `terraform apply` after recording).
+- [ ] **Record the 3-minute demo video** following [docs/DEMO-SCRIPT.md](docs/DEMO-SCRIPT.md) (use `lease_minutes = "2"` if showing live expiry).
+- [ ] **Update `README.md`** with the live URL (if Amplify is deployed) and a screenshot/GIF of `/dispatch`.
+- [ ] **After judging ends:** run `terraform destroy` in `infra/` so there are zero ongoing AWS charges.

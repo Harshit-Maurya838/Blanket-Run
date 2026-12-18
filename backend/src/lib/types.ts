@@ -40,4 +40,6 @@ export interface VolunteerRecord {
   phone?: string;
   vehicle: string;
   zone: string;
+  lastCheckin?: string;
+  lastCheckinAt?: number;
 }

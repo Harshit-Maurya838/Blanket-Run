@@ -68,7 +68,7 @@ This is the core of the demo. Ship it first.
 - [x] Terraform: `aws_dynamodb_table`, `aws_apigatewayv2_api` (HTTP API + CORS), one `aws_lambda_function` + IAM role per handler (least-privilege DynamoDB access), routes for `ListBundles`, `ClaimBundle`, `ConfirmPickup`, `ReleaseBundle`.
 - [x] `ClaimBundle`: `UpdateItem` with `ConditionExpression: attribute_not_exists(claimedBy) AND #status = :available`, which sets `status=LOCKED`, `claimedBy`, `claimExpiresAt = now + 45m`. Map `ConditionalCheckFailedException` to **409**.
 - [x] Seed script: about 8 bundles, 4 shelters, 3 volunteers (Delhi zones).
-- [ ] **Race test:** _(logic verified: never more than 1 winner; 20 parallel requests hit the new-account Lambda concurrency limit of 10 → 503s. Quota raise to 1000 requested, rerun after.)_ a script fires 20 parallel claims at one bundle and asserts exactly 1 × 200 and 19 × 409.
+- [x] **Race test:** a script fires 20 parallel claims at one bundle and asserts exactly 1 × 200 and 19 × 409. _(Passed against the deployed API after raising Lambda concurrency from 10 to 1000.)_
 
 **P2 in parallel:** Bundle Claim Board against mock data: cards, status chips, `LOCKED · 44m left` countdown, 409 toast.
 

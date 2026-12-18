@@ -41,6 +41,31 @@ export interface ShortageItem {
   deficit: number;
 }
 
+export interface DispatchAlert {
+  volunteerId: string;
+  volunteerName: string;
+  vehicle: string;
+  reason: string;
+  remoraUsed: boolean;
+  snsPublished: boolean;
+  messageId?: string;
+}
+
+export interface CheckinEntry {
+  volunteerId: string;
+  note: string;
+  remoraIngested: boolean;
+  serverTime: number;
+}
+
+export interface AskDispatchResponse {
+  recommendation: string;
+  shelter?: Shelter;
+  deficit?: number;
+  remoraContext?: string | null;
+  serverTime: number;
+}
+
 export interface ApiResult<T> {
   ok: boolean;
   status: number;
