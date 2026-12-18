@@ -4,6 +4,7 @@ import { ddb, TABLE_NAME } from "../lib/db.ts";
 import {
   dispatchShortageAlert,
   getShortages,
+  STOCK_KEYS,
   rerouteCandidates,
 } from "../lib/dispatch.ts";
 import { isConditionalCheckFailed, json, parseBody } from "../lib/http.ts";
@@ -11,7 +12,6 @@ import type {
   BundleRecord,
   RerouteOffer,
   ShelterRecord,
-  StockCounts,
   StockKey,
 } from "../lib/types.ts";
 
@@ -84,31 +84,23 @@ export const handler: APIGatewayProxyHandlerV2 = async (event) => {
   }
 
   const current = existing.Item as ShelterRecord;
-  const nextStock: StockCounts = {
-    blankets:
-      typeof body.blankets === "number" && body.blankets >= 0
-        ? Math.floor(body.blankets)
-        : current.stock.blankets,
-    jackets:
-      typeof body.jackets === "number" && body.jackets >= 0
-        ? Math.floor(body.jackets)
-        : current.stock.jackets,
-    kidsWear:
-      typeof body.kidsWear === "number" && body.kidsWear >= 0
-        ? Math.floor(body.kidsWear)
-        : current.stock.kidsWear,
-  };
+  // Set only the keys that were sent, so a concurrent deliver's increment of another key is kept.
+  const sent = STOCK_KEYS.filter((k) => typeof body[k] === "number" && body[k] >= 0);
+  const names: Record<string, string> = { "#stock": "stock" };
+  const values: Record<string, unknown> = {};
+  for (const [i, k] of sent.entries()) {
+    names[`#k${i}`] = k;
+    values[`:v${i}`] = Math.floor(body[k]!);
+  }
 
   const now = Date.now();
   const updated = await ddb.send(
     new UpdateCommand({
       TableName: TABLE_NAME,
       Key: key,
-      UpdateExpression: "SET stock = :stock, updatedAt = :now",
-      ExpressionAttributeValues: {
-        ":stock": nextStock,
-        ":now": now,
-      },
+      UpdateExpression: `SET ${[...sent.map((_, i) => `#stock.#k${i} = :v${i}`), "updatedAt = :now"].join(", ")}`,
+      ExpressionAttributeNames: sent.length > 0 ? names : undefined,
+      ExpressionAttributeValues: { ...values, ":now": now },
       ReturnValues: "ALL_NEW",
     }),
   );

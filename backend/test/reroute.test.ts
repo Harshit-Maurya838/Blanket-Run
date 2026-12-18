@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { call, fake, seed } from "./helpers.ts";
+import { ddb } from "../src/lib/db.ts";
 import { handler as claim } from "../src/handlers/claim-bundle.ts";
 import { handler as confirm } from "../src/handlers/confirm-pickup.ts";
 import { handler as deliver } from "../src/handlers/deliver-bundle.ts";
@@ -170,4 +171,32 @@ test("scans ignore ROUTE# cache items", async () => {
   assert.equal((await call(listShelters, undefined)).body.shelters.length, 4);
   assert.equal((await call(ask, undefined, { volunteerId: "harshit" })).status, 200);
   assert.ok((await call(stock, "s2", { blankets: 6 })).body.dispatchAlert);
+});
+
+test("a deliver landing between a stock update's read and write keeps its added stock", async () => {
+  seed();
+  await call(claim, "101", { volunteerId: "harshit", targetShelterId: "s3" });
+  await call(confirm, "101", { volunteerId: "harshit" });
+
+  // Interleave: the stock update reads s3, then Harshit delivers 40 blankets, then the update writes jackets.
+  const send = (ddb as any).send;
+  let delivered: { status: number; body: any } | undefined;
+  (ddb as any).send = async (cmd: any) => {
+    const res = await send(cmd);
+    if (cmd.constructor.name === "GetCommand" && cmd.input.Key.PK === "SHELTER#s3" && !delivered) {
+      delivered = await call(deliver, "101", { volunteerId: "harshit", shelterId: "s3" });
+    }
+    return res;
+  };
+  let res: { status: number; body: any };
+  try {
+    res = await call(stock, "s3", { jackets: 3 });
+  } finally {
+    (ddb as any).send = send;
+  }
+
+  assert.equal(delivered!.status, 200);
+  assert.deepEqual(res.body.shelter.stock, { blankets: 62, jackets: 3, kidsWear: 6 });
+  assert.deepEqual(fake.get("SHELTER#s3")!.stock, { blankets: 62, jackets: 3, kidsWear: 6 });
+  assert.deepEqual(res.body.newShortages, ["jackets"]);
 });
