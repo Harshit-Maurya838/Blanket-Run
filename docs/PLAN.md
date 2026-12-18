@@ -108,7 +108,7 @@ This is the core of the demo. Ship it first.
 
 ## Phase 5: Submission (Dec 20) · both
 
-- [ ] README: real setup steps, a screenshot or GIF, the live URL.
+- [x] README: real setup steps, a screenshot or GIF, the live URL.
 - [ ] Architecture diagram image (P2).
 - [ ] **3-minute demo video**:
   1. Problem (20 s).

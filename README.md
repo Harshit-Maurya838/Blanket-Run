@@ -17,7 +17,11 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 
+### [🌐 Live demo → main.dp221kandjuwk.amplifyapp.com/dispatch](https://main.dp221kandjuwk.amplifyapp.com/dispatch/)
+
 **Team The Astra** · Prasanna & Harshit · **WeMakeDevs AWS Winter Hacks** (Dec 17–20, 2026)
+
+<a href="https://main.dp221kandjuwk.amplifyapp.com/dispatch/"><img src="assets/dispatch.png" width="900" alt="Blanket Run dispatch page: bundle manifest with claim buttons, 2-tab claim race simulator and shelter stock monitor"></a>
 
 </div>
 
@@ -149,7 +153,7 @@ TABLE_NAME=BlanketRun AWS_REGION=ap-southeast-2 npm run seed
 ```bash
 cd ../frontend
 npm install
-cp .env.example .env.local           # set NEXT_PUBLIC_API_URL=<api_url> (or leave empty for local mock mode)
+echo "NEXT_PUBLIC_API_URL=<api_url>" > .env.local   # or skip this for local mock mode
 npm run dev
 ```
 Open `http://localhost:3000` (landing page + interactive isometric lock cutaway) and `http://localhost:3000/dispatch` (live dispatch manifest, 2-tab race simulator, shelter stock monitor, and Remora dispatch).
@@ -159,6 +163,11 @@ Open `http://localhost:3000` (landing page + interactive isometric lock cutaway)
 cd backend
 API_URL=<api_url> BUNDLE_ID=101 npm run test:race
 # Expected: 1x 200 OK, 19x 409 Conflict
+```
+
+### 5. Deploy the frontend (Amplify Hosting)
+```bash
+frontend/scripts/deploy.sh   # static export → Amplify manual deploy, prints the live URL
 ```
 
 ---
