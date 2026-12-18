@@ -11,6 +11,8 @@ export function createInitialMockBundles(): Bundle[] {
   return [
     {
       id: "101",
+      contents: { blankets: 40 },
+      location: [77.2066, 28.5494],
       items: "40 Wool Blankets",
       qty: 40,
       pointName: "Hauz Khas Collection Hub",
@@ -20,6 +22,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "102",
+      contents: { jackets: 25 },
+      location: [77.2167, 28.5245],
       items: "25 Puffer Jackets",
       qty: 25,
       pointName: "Saket Community Center",
@@ -29,6 +33,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "103",
+      contents: { kidsWear: 30 },
+      location: [77.2167, 28.6315],
       items: "30 Kids Winter Kits",
       qty: 30,
       pointName: "Connaught Place Dropoff",
@@ -38,6 +44,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "104",
+      contents: { blankets: 50 },
+      location: [77.228, 28.6675],
       items: "50 Thermal Blankets",
       qty: 50,
       pointName: "Kashmere Gate Depot",
@@ -49,6 +57,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "105",
+      contents: { blankets: 20 },
+      location: [77.2945, 28.604],
       items: "20 Heavy Quilts",
       qty: 20,
       pointName: "Mayur Vihar Phase 1 Hub",
@@ -58,6 +68,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "106",
+      contents: { jackets: 35 },
+      location: [77.1215, 28.6415],
       items: "35 Fleece Hoodies",
       qty: 35,
       pointName: "Rajouri Garden Store",
@@ -67,6 +79,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "107",
+      contents: { kidsWear: 18 },
+      location: [77.2373, 28.5677],
       items: "18 Kids Sweaters & Caps",
       qty: 18,
       pointName: "Lajpat Nagar Relief Point",
@@ -77,6 +91,8 @@ export function createInitialMockBundles(): Bundle[] {
     },
     {
       id: "108",
+      contents: { blankets: 45 },
+      location: [77.2536, 28.5887],
       items: "45 Emergency Foil & Wool Blankets",
       qty: 45,
       pointName: "Nizamuddin Station Point",
@@ -92,6 +108,7 @@ export function createInitialMockShelters(): Shelter[] {
   return [
     {
       id: "s1",
+      location: [77.209, 28.5672],
       name: "AIIMS Night Shelter",
       zone: "South Delhi",
       stock: { blankets: 18, jackets: 12, kidsWear: 8 },
@@ -100,6 +117,7 @@ export function createInitialMockShelters(): Shelter[] {
     },
     {
       id: "s2",
+      location: [77.244, 28.656],
       name: "Yamuna Pushta Rain Basera",
       zone: "Central Delhi",
       stock: { blankets: 24, jackets: 14, kidsWear: 10 },
@@ -108,6 +126,7 @@ export function createInitialMockShelters(): Shelter[] {
     },
     {
       id: "s3",
+      location: [77.23, 28.665],
       name: "Kashmere Gate Shelter #4",
       zone: "North Delhi",
       stock: { blankets: 22, jackets: 9, kidsWear: 6 },
@@ -116,6 +135,7 @@ export function createInitialMockShelters(): Shelter[] {
     },
     {
       id: "s4",
+      location: [77.3155, 28.6469],
       name: "Anand Vihar Transit Shelter",
       zone: "East Delhi",
       stock: { blankets: 16, jackets: 11, kidsWear: 7 },

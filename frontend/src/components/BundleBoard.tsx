@@ -6,6 +6,9 @@ import {
   askDispatch,
   claimBundle,
   confirmPickup,
+  deliverBundle,
+  errorBundle,
+  errorCode,
   isLiveApi,
   listBundles,
   listShelters,
@@ -22,6 +25,7 @@ import type {
   BundleStatus,
   CheckinEntry,
   DispatchAlert,
+  ErrorCode,
   Shelter,
 } from "@/lib/types";
 
@@ -44,6 +48,21 @@ function formatRemaining(expiresAt: number | undefined, now: number): string {
   return mins > 0
     ? `${mins}m ${String(secs).padStart(2, "0")}s`
     : `${secs}s`;
+}
+
+const CODE_MESSAGE: Record<ErrorCode, string> = {
+  BUNDLE_TAKEN: "Another volunteer holds this bundle.",
+  NOT_YOURS: "This bundle is claimed by someone else.",
+  WRONG_STATUS: "The bundle has moved on since you last synced.",
+  LEASE_EXPIRED: "Your 45-minute lease ran out. Claim it again.",
+  WRONG_SHELTER: "This bundle is headed to a different shelter.",
+  NO_OFFER: "That reroute offer is no longer open.",
+  STALE_OFFER: "The offer changed. Sync and check the new one.",
+  ROUTE_UPSTREAM: "The route service failed.",
+};
+
+function describeError(code: ErrorCode | undefined, fallback?: string) {
+  return (code && CODE_MESSAGE[code]) ?? fallback ?? "Try again.";
 }
 
 function volunteerName(id?: string): string {
@@ -165,6 +184,8 @@ export function BundleBoard() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyShelterId, setBusyShelterId] = useState<string | null>(null);
   const [checkinNote, setCheckinNote] = useState("");
+  const [checkinAvailable, setCheckinAvailable] = useState(true);
+  const [targetChoice, setTargetChoice] = useState<Record<string, string>>({});
   const [submittingCheckin, setSubmittingCheckin] = useState(false);
   const [checkins, setCheckins] = useState<CheckinEntry[]>([]);
   const [askQuestion, setAskQuestion] = useState(
@@ -191,6 +212,13 @@ export function BundleBoard() {
     },
     [],
   );
+
+  const putBundle = useCallback((next: Bundle) => {
+    setBundles((prev) => prev.map((b) => (b.id === next.id ? next : b)));
+  }, []);
+
+  const shelterName = (id?: string) =>
+    shelters.find((s) => s.id === id)?.name ?? id ?? "—";
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -262,18 +290,14 @@ export function BundleBoard() {
     }
 
     if (res.status === 409) {
-      if (res.data?.bundle) {
-        setBundles((prev) =>
-          prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
-        );
-      } else {
-        void refresh();
-      }
+      const current = errorBundle(res);
+      if (current) putBundle(current);
+      else void refresh();
       pushNotice(
         "conflict",
         `Bundle #${bundle.id} already claimed`,
-        "Another volunteer locked this bundle first. Choose another available bundle.",
-        "409 Conflict",
+        describeError(errorCode(res)),
+        `409 ${errorCode(res) ?? "Conflict"}`,
       );
       return;
     }
@@ -287,17 +311,19 @@ export function BundleBoard() {
 
   const handleConfirm = async (bundle: Bundle) => {
     setBusyId(bundle.id);
-    const res = await confirmPickup(bundle.id, volunteerId);
+    const res = await confirmPickup(
+      bundle.id,
+      volunteerId,
+      targetChoice[bundle.id] || undefined,
+    );
     setBusyId(null);
 
     if (res.ok && res.data) {
-      setBundles((prev) =>
-        prev.map((b) => (b.id === bundle.id ? res.data!.bundle : b)),
-      );
+      putBundle(res.data.bundle);
       pushNotice(
         "success",
         `Pickup confirmed for #${bundle.id}`,
-        `${bundle.items} marked as picked up.`,
+        `${bundle.items} heading to ${shelterName(res.data.bundle.targetShelterId)}.`,
         "200 OK",
       );
     } else {
@@ -305,10 +331,46 @@ export function BundleBoard() {
       pushNotice(
         "conflict",
         `Could not confirm #${bundle.id}`,
-        res.error ?? "Your 45-minute lease may have expired.",
-        "409 Conflict",
+        describeError(errorCode(res), res.error),
+        `${res.status} ${errorCode(res) ?? ""}`.trim(),
       );
     }
+  };
+
+  const handleDeliver = async (bundle: Bundle) => {
+    if (!bundle.targetShelterId) return;
+    setBusyId(bundle.id);
+    const res = await deliverBundle(
+      bundle.id,
+      volunteerId,
+      bundle.targetShelterId,
+    );
+    setBusyId(null);
+
+    if (res.ok && res.data) {
+      const { bundle: delivered, shelter } = res.data;
+      putBundle(delivered);
+      setShelters((prev) =>
+        prev.map((s) => (s.id === shelter.id ? shelter : s)),
+      );
+      pushNotice(
+        "success",
+        `Delivered #${bundle.id} to ${shelter.name}`,
+        `${bundle.items} added to shelter stock.`,
+        "200 OK",
+      );
+      return;
+    }
+
+    const current = errorBundle(res);
+    if (current) putBundle(current);
+    else void refresh();
+    pushNotice(
+      "conflict",
+      `Could not deliver #${bundle.id}`,
+      describeError(errorCode(res), res.error),
+      `${res.status} ${errorCode(res) ?? ""}`.trim(),
+    );
   };
 
   const handleRelease = async (bundle: Bundle) => {
@@ -331,7 +393,7 @@ export function BundleBoard() {
       pushNotice(
         "conflict",
         `Could not release #${bundle.id}`,
-        res.error ?? "Refresh the board and try again.",
+        describeError(errorCode(res), res.error),
       );
     }
   };
@@ -403,7 +465,7 @@ export function BundleBoard() {
     if (!note) return;
 
     setSubmittingCheckin(true);
-    const res = await submitCheckin(volunteerId, note);
+    const res = await submitCheckin(volunteerId, note, checkinAvailable);
     setSubmittingCheckin(false);
 
     if (res.ok && res.data) {
@@ -921,11 +983,21 @@ export function BundleBoard() {
                               </span>
                             </div>
                           ) : (
-                            <span className="font-medium text-[#171714]">
-                              {isMine
-                                ? "You"
-                                : volunteerName(bundle.claimedBy)}
-                            </span>
+                            <div>
+                              <span className="font-medium text-[#171714]">
+                                {isMine
+                                  ? "You"
+                                  : volunteerName(bundle.claimedBy)}
+                              </span>
+                              {bundle.targetShelterId && (
+                                <span className="block text-[#5c5c54]">
+                                  {bundle.status === "DELIVERED"
+                                    ? "at "
+                                    : "→ "}
+                                  {shelterName(bundle.targetShelterId)}
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
 
@@ -944,7 +1016,29 @@ export function BundleBoard() {
                           )}
 
                           {bundle.status === "LOCKED" && isMine && (
-                            <div className="inline-flex items-center gap-2">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                              <select
+                                aria-label={`Destination shelter for bundle ${bundle.id}`}
+                                value={
+                                  targetChoice[bundle.id] ??
+                                  bundle.targetShelterId ??
+                                  ""
+                                }
+                                onChange={(e) =>
+                                  setTargetChoice((prev) => ({
+                                    ...prev,
+                                    [bundle.id]: e.target.value,
+                                  }))
+                                }
+                                className="max-w-40 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-2 py-1.5 text-xs text-[#171714]"
+                              >
+                                <option value="">Neediest shelter</option>
+                                {shelters.map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                              </select>
                               <button
                                 type="button"
                                 disabled={isBusy}
@@ -971,11 +1065,21 @@ export function BundleBoard() {
                             </span>
                           )}
 
-                          {bundle.status === "PICKED_UP" && (
-                            <span className="text-xs font-medium text-[#1e40af]">
-                              En route
-                            </span>
-                          )}
+                          {bundle.status === "PICKED_UP" &&
+                            (isMine && bundle.targetShelterId ? (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleDeliver(bundle)}
+                                className="btn-tactile rounded-lg bg-[#1d4ed8] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1e40af] disabled:opacity-50"
+                              >
+                                {isBusy ? "Delivering..." : "Deliver"}
+                              </button>
+                            ) : (
+                              <span className="text-xs font-medium text-[#1e40af]">
+                                En route
+                              </span>
+                            ))}
 
                           {bundle.status === "DELIVERED" && (
                             <span className="text-xs text-[#5c5c54]">
@@ -1158,6 +1262,15 @@ export function BundleBoard() {
                   placeholder="Got a car today, covering South Delhi after 7 PM"
                   className="flex-1 rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-3 py-2 text-sm text-[#171714] placeholder:text-[#7a7a70] focus:border-[#d9480f] focus:bg-white focus:outline-none"
                 />
+                <select
+                  aria-label="Availability tonight"
+                  value={checkinAvailable ? "yes" : "no"}
+                  onChange={(e) => setCheckinAvailable(e.target.value === "yes")}
+                  className="rounded-lg border border-[#e2e2da] bg-[#f6f6f3] px-2.5 py-2 text-xs text-[#171714]"
+                >
+                  <option value="yes">Available</option>
+                  <option value="no">Not available</option>
+                </select>
                 <button
                   type="submit"
                   disabled={submittingCheckin || !checkinNote.trim()}
@@ -1179,6 +1292,11 @@ export function BundleBoard() {
                           {volunteerName(entry.volunteerId)}:
                         </span>{" "}
                         <span className="text-[#5c5c54]">{entry.note}</span>
+                        {entry.available === false && (
+                          <span className="ml-1.5 font-medium text-[#881337]">
+                            (not available, skipped by matching)
+                          </span>
+                        )}
                       </div>
                       <span className="shrink-0 rounded border border-[#e2e2da] bg-[#efefe9] px-1.5 py-0.5 font-mono text-[11px] text-[#5c5c54]">
                         {entry.remoraIngested ? "Remora" : "Stored"}
